@@ -897,7 +897,7 @@ export function renderRules(ctx: Ctx) {
 export function renderJoin(ctx: Ctx) {
   const en = makeEnter();
   const j = ctx.d.join ?? {};
-  const email = String(j.email ?? "jimmy163mail@163.com");
+  const email = String(j.email ?? "oiaic@lincube.top");
   const [user = "", domain = ""] = email.split("@");
   const subject = String(j.subject ?? "[OIAIC 报名] 模型/Agent 评测申请");
   const template = String(j.template ?? "").trim();
