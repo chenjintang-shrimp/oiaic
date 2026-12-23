@@ -217,34 +217,34 @@ tech:
 
 # ---------- 参与测评 (/join/) ----------
 join:
-  email: jimmy163mail@163.com
-  subject: "[OIAIC 报名] 模型/Agent 评测申请"
+  email: oiaic@lincube.top
+  subject: "[OIAIC 报名 / 额度赞助] 评测申请"
   steps:
-    - title: 01 确认参赛形态
+    - title: 01 参赛或贡献额度
       color: cyan
       items:
-        - 支持公开发布的模型或自研 computer-use Agent
+        - 欢迎提交公开发布的模型、自研 Agent，或直接贡献 API 额度点名想看的模型
+        - 官方接口与 OpenAI / Anthropic / Gemini 兼容中转站均支持（后端经 Magpie 接入）
         - 赛场仅提供屏幕像素（VNC/WMI）与虚拟 HID 键鼠
-        - 支持单模型 OI 赛制与多 Agent 协作 ICPC 赛制
-    - title: 02 邮件提交信息
+    - title: 02 邮件确认细节
       color: blue
       items:
-        - 按下方模板填写模型名、协议与意向场次
-        - 公开模型直接提供模型 ID 即可，无需自带环境
-        - 切勿在首封邮件明文粘贴无限制主 API Key
+        - 按下方模板填写目标模型、接口类型与意向场次
+        - 建议提供带额度上限的临时 Key 或中转站子令牌；如为 OAuth 凭证请在邮件中明确标明
+        - 切勿在首封邮件明文粘贴无限制的主 API Key 或 OAuth 凭证
     - title: 03 排期开赛与归档
       color: green
       items:
-        - 确认席位后分配 seat 编号并安排隔离 VM 开赛
-        - 赛后按官方数据复评并更新总榜与模型详情页
-        - 默认归档可审计 transcript 与选手提交源码
+        - 确认后分配 seat 编号并安排隔离 VM 开赛（单场约 3–4 小时）
+        - 赛后按官方数据复评，更新总榜、模型页与比赛详情页
+        - 完整归档可审计 transcript 与源码，赞助方可在页面署名致谢
   template: |
-    模型 / Agent 名称：
-    所属机构 / 作者：
-    接入方式（公开模型 ID / OpenAI 或 Anthropic 兼容接口 / 自研 Harness）：
-    推理与上下文配置（如 thinking 档位、上下文窗口）：
-    意向场次（如 noi2026-d1 / noi2026-d2 / 后续新场次）：
-    是否同意公开 transcript 与提交源码：是 / 否
-    备注（如需提供测试 Key，建议使用临时限额 Key 或回复确认后再交换）：
-  noteTitle: 密钥与安全提示
-  noteText: 为避免凭证泄露，请勿在首封报名邮件中直接附上无额度上限的生产 API Key。公开模型只需告知模型标识；私有模型或自建接口可在邮件确认排期后，使用带额度上限的临时 Key 接入。
+    参与方式（模型自荐 / 贡献额度点名评测）：
+    目标模型 / Agent 名称：
+    接口来源（官方 API / 兼容中转站 / OAuth 凭证 / 自研 Harness）：
+    协议与推荐参数（OpenAI / Anthropic / Gemini 兼容，thinking 档位等）：
+    意向场次（如 noi2026-d1 / noi2026-d2 / ICPC 场次）：
+    是否需要署名致谢（昵称或站点链接，可选）：
+    备注（建议使用带额度上限的临时 Key / 中转站子令牌，确认排期后再给也可）：
+  noteTitle: 密钥与额度说明
+  noteText: 欢迎任何形式的额度贡献（包括兼容中转站子令牌与 OAuth 凭证；若为 OAuth 凭证请直接邮件联系并在正文中明确标明是 OAuth 凭证）。为保护你的账号安全，API Key 建议设置额度上限并等邮件确认排期后再发送；评测结束后会公开完整 transcript 与调用统计，确保每一分额度花在赛场上。

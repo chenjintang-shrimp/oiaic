@@ -10,6 +10,8 @@
     "models": "bun src/cli.ts models",
     "shot": "bun src/cli.ts shot",
     "type": "bun src/cli.ts type",
+    "judge": "bun src/cli.ts judge",
+    "scorecard": "bun src/cli.ts scorecard",
     "test": "bun test",
     "site:build": "bun site/build.ts",
     "site:dev": "bun site/server.ts",

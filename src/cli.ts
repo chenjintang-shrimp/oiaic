@@ -10,12 +10,18 @@
  * The password default matches what we'll write into the .vmx; pass
  * --password to override.
  */
-import { existsSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { RfbClient } from "./rfb.js";
 import { InputShaper } from "./input.js";
 import { ContestMachine } from "./vm.js";
 import { HarnessBus } from "./events.js";
+import { judgeSeat, type JudgeResult } from "./judge/index.js";
+import {
+  generateContestBoard,
+  generateSeatScorecard,
+  loadContestBoardFromSiteYaml,
+} from "./scorecard/index.js";
 import {
   ContestProctor,
   createDefaultContestConfig,
@@ -53,6 +59,29 @@ interface CliArgs {
   overwrite: boolean;
   explicitHost?: string;
   explicitPort?: number;
+  // Judge & scorecard options
+  contest?: string;
+  contestDir?: string;
+  manifest?: string;
+  target?: string;
+  sshKey?: string;
+  cpuset?: string;
+  model?: string;
+  org?: string;
+  thinking?: string;
+  problems?: string[];
+  transcript?: string;
+  autopsy?: string;
+  forceSync: boolean;
+  scorecard: boolean;
+  resultPath?: string;
+  boardMode: boolean;
+  siteYaml?: string;
+  alsoHtml: boolean;
+  width?: number;
+  height?: number;
+  scale?: number;
+  explicitOut?: string;
 }
 
 function parseArgs(argv: string[]): CliArgs {
@@ -68,6 +97,10 @@ function parseArgs(argv: string[]): CliArgs {
     cloneMode: "linked",
     nonPersistent: true,
     overwrite: false,
+    forceSync: false,
+    scorecard: false,
+    boardMode: false,
+    alsoHtml: false,
   };
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i];
@@ -78,7 +111,10 @@ function parseArgs(argv: string[]): CliArgs {
       args.port = Number(argv[++i]);
       args.explicitPort = args.port;
     } else if (arg === "--password") args.password = argv[++i];
-    else if (arg === "--out") args.out = argv[++i];
+    else if (arg === "--out") {
+      args.out = argv[++i];
+      args.explicitOut = args.out;
+    }
     else if (arg === "--config") args.config = argv[++i];
     else if (arg === "--magpie-url") args.magpieUrl = argv[++i];
     else if (arg === "--autostart") args.autostart = true;
@@ -86,14 +122,41 @@ function parseArgs(argv: string[]): CliArgs {
     else if (arg === "--vm-root") args.vmRoot = argv[++i];
     else if (arg === "--hypervisor") args.hypervisor = argv[++i] as HypervisorKind;
     else if (arg === "--mother" || arg === "--template") args.mother = argv[++i];
-    else if (arg === "--id") args.id = argv[++i];
+    else if (arg === "--id" || arg === "--seat") args.id = argv[++i];
     else if (arg === "--snapshot") args.snapshot = argv[++i];
-    else if (arg === "--mode") args.cloneMode = argv[++i] as CloneMode;
+    else if (arg === "--mode") {
+      const m = argv[++i];
+      if (m === "board") args.boardMode = true;
+      else args.cloneMode = m as CloneMode;
+    }
     else if (arg === "--sub-dir") args.subDir = argv[++i];
     else if (arg === "--problems") args.problemsDir = argv[++i];
     else if (arg === "--dest-root") args.destRoot = argv[++i];
     else if (arg === "--persistent") args.nonPersistent = false;
     else if (arg === "--overwrite") args.overwrite = true;
+    else if (arg === "--contest") args.contest = argv[++i];
+    else if (arg === "--contest-dir") args.contestDir = argv[++i];
+    else if (arg === "--manifest") args.manifest = argv[++i];
+    else if (arg === "--target") args.target = argv[++i];
+    else if (arg === "--ssh-key") args.sshKey = argv[++i];
+    else if (arg === "--cpuset") args.cpuset = argv[++i];
+    else if (arg === "--model") args.model = argv[++i];
+    else if (arg === "--org") args.org = argv[++i];
+    else if (arg === "--thinking") args.thinking = argv[++i];
+    else if (arg === "--problem") {
+      args.problems ??= [];
+      args.problems.push(...argv[++i].split(",").map((s) => s.trim()).filter(Boolean));
+    }
+    else if (arg === "--transcript") args.transcript = argv[++i];
+    else if (arg === "--autopsy") args.autopsy = argv[++i];
+    else if (arg === "--force-sync") args.forceSync = true;
+    else if (arg === "--scorecard") args.scorecard = true;
+    else if (arg === "--result") args.resultPath = argv[++i];
+    else if (arg === "--site-yaml") args.siteYaml = argv[++i];
+    else if (arg === "--html") args.alsoHtml = true;
+    else if (arg === "--width") args.width = Number(argv[++i]);
+    else if (arg === "--height") args.height = Number(argv[++i]);
+    else if (arg === "--scale") args.scale = Number(argv[++i]);
     else args.positional.push(arg);
   }
   return args;
@@ -381,10 +444,106 @@ async function main() {
       break;
     }
 
+    case "judge": {
+      const contestId = args.contest ?? args.positional[0];
+      const seatId = args.id ?? args.positional[1];
+      if (!contestId || !seatId) {
+        throw new Error(
+          "usage: bun src/cli.ts judge --contest <id> --seat <TST-00001> [--target wsl://|ssh://host|local://] " +
+            "[--sub-dir path] [--model id] [--thinking level] [--problem p1,p2] [--scorecard]",
+        );
+      }
+      const target = args.target ?? "wsl://";
+      const { result, outPath } = await judgeSeat({
+        contestId,
+        contestDir: args.contestDir,
+        manifestPath: args.manifest,
+        seatId,
+        submissionDir: args.subDir,
+        model: args.model,
+        org: args.org,
+        thinkingLevel: args.thinking,
+        target,
+        sshKey: args.sshKey,
+        cpuset: args.cpuset,
+        onlyProblems: args.problems,
+        transcriptPath: args.transcript,
+        autopsyPath: args.autopsy,
+        outPath: args.explicitOut,
+        forceSyncData: args.forceSync,
+        onProgress: (msg) => console.log(`[judge] ${msg}`),
+      });
+
+      console.log(
+        `\n[judge] ${result.contestName} · ${result.seatId} (${result.model}) => ${result.totalScore} / ${result.maxScore} (${result.passedCases}/${result.totalCases} AC)`,
+      );
+      for (const p of result.problems) {
+        console.log(
+          `  - ${p.id.padEnd(14)} ${String(p.score).padStart(4)} / ${String(p.maxScore).padEnd(4)}  [${p.summary}]`,
+        );
+      }
+      console.log(`[judge] saved result -> ${outPath}`);
+
+      if (args.scorecard) {
+        const cardOut = join(dirname(outPath), "scorecard.png");
+        const rendered = await generateSeatScorecard({
+          result,
+          outPath: cardOut,
+          alsoWriteHtml: args.alsoHtml,
+          width: args.width,
+          height: args.height,
+          scale: args.scale,
+        });
+        console.log(`[scorecard] saved -> ${rendered.outPath}`);
+      }
+      break;
+    }
+
+    case "scorecard": {
+      if (args.boardMode || (!args.resultPath && args.contest)) {
+        const contestId = args.contest ?? args.positional[0];
+        if (!contestId) {
+          throw new Error(
+            "usage: bun src/cli.ts scorecard --contest <id> --mode board [--site-yaml site/data.yaml] [--out board.png]",
+          );
+        }
+        const board = loadContestBoardFromSiteYaml(contestId, args.siteYaml);
+        const outPath = args.explicitOut ?? join("runs", contestId, "leaderboard.png");
+        const rendered = await generateContestBoard({
+          board,
+          outPath,
+          width: args.width,
+          height: args.height,
+          scale: args.scale,
+          alsoWriteHtml: args.alsoHtml,
+        });
+        console.log(`[scorecard] leaderboard saved -> ${rendered.outPath}`);
+      } else {
+        const resultFile = args.resultPath ?? args.positional[0];
+        if (!resultFile || !existsSync(resultFile)) {
+          throw new Error(
+            "usage: bun src/cli.ts scorecard --result <result.json> [--out scorecard.png] [--html]",
+          );
+        }
+        const result = JSON.parse(readFileSync(resultFile, "utf8")) as JudgeResult;
+        const outPath = args.explicitOut ?? join(dirname(resolve(resultFile)), "scorecard.png");
+        const rendered = await generateSeatScorecard({
+          result,
+          outPath,
+          width: args.width,
+          height: args.height,
+          scale: args.scale,
+          alsoWriteHtml: args.alsoHtml,
+        });
+        console.log(`[scorecard] seat scorecard saved -> ${rendered.outPath}`);
+      }
+      break;
+    }
+
     default:
       console.log(
-        "usage: bun src/cli.ts <shot|type|key|click|machine|vms|provision|models|proctor> [args] " +
-          "[--config contest.json] [--autostart] [--mother path] [--id TST-00001] [--magpie-url url]",
+        "usage: bun src/cli.ts <shot|type|key|click|machine|vms|provision|models|proctor|judge|scorecard> [args] " +
+          "[--config contest.json] [--autostart] [--contest id] [--seat TST-00001] [--target wsl://|ssh://host]",
       );
   }
   process.exit(0);
