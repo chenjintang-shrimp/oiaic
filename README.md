@@ -5,7 +5,7 @@
 
 OIAIC is a hypervisor-level computer-use evaluation harness for running Olympiad in Informatics (NOI / NOIP / USACO) contests with AI agents. Contestant models interact exclusively through virtual display pixels and physically rate-limited virtual HID input — with no host shell, no host filesystem access, no clipboard bridge, and no guest agent shortcuts.
 
-- **Website**: https://ai.lincube.top
+- **Website**: https://oiaic.lincube.top
 - **Contest Materials, Transcripts & Replays**: https://huggingface.co/buckets/chenjintang/oiaic-data
 
 ---
@@ -118,7 +118,7 @@ src/
   proctor/               Multi-seat master, worker subprocesses, web dashboard, OBS HUD
 test/                    Unit, mock-RFB, proctor, compaction, and e2e tests
 docs/                    Runtime design notes and Hyper-V research
-site/                    Public scoreboard & contest archive generator (ai.lincube.top)
+site/                    Public scoreboard & contest archive generator (oiaic.lincube.top)
 assets/                  OBS standby & scoreboard SVG assets
 prepare-vm.sh            Guest shared-folder / display helper script
 contest.example.json     Sample contest configuration
