@@ -1,0 +1,389 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 940" width="1440" height="940">
+  <defs>
+    <pattern id="bgGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#161616" stroke-width="1" />
+    </pattern>
+  </defs>
+  <style>
+    .sans { font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif; }
+    .light { font-family: "Segoe UI Light", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif; font-weight: 300; }
+    .mono { font-family: "Cascadia Mono", "JetBrains Mono", Consolas, monospace; }
+    .lbl { font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 1.8px; fill: #8a8a8a; }
+    .chip-t { font-family: "Cascadia Mono", "JetBrains Mono", Consolas, monospace; font-size: 13px; font-weight: 700; fill: #ffffff; }
+    .cell-id { font-family: "Cascadia Mono", "JetBrains Mono", Consolas, monospace; font-size: 10px; font-weight: 700; fill: #ffffff; }
+    .cell-sub { font-family: "Cascadia Mono", "JetBrains Mono", Consolas, monospace; font-size: 9px; fill: rgba(255,255,255,0.88); }
+    .dark-id { font-family: "Cascadia Mono", "JetBrains Mono", Consolas, monospace; font-size: 10px; font-weight: 700; fill: #141414; }
+    .dark-sub { font-family: "Cascadia Mono", "JetBrains Mono", Consolas, monospace; font-size: 9px; font-weight: 600; fill: #1f1f1f; }
+    .row-id { font-family: "Cascadia Mono", "JetBrains Mono", Consolas, monospace; font-size: 12px; font-weight: 700; fill: #ffffff; }
+    .row-sub { font-family: "Cascadia Mono", "JetBrains Mono", Consolas, monospace; font-size: 10.5px; fill: rgba(255,255,255,0.9); }
+  </style>
+
+  <!-- Flat studio canvas matching OBS Metro HUD -->
+  <rect x="0" y="0" width="1440" height="940" fill="#111111" />
+  <rect x="0" y="0" width="1440" height="940" fill="url(#bgGrid)" />
+
+  <!-- Top bar (1440 × 80) -->
+  <rect x="0" y="0" width="1440" height="80" fill="#141414" />
+  <rect x="0" y="77" width="1440" height="3" fill="#0078d7" />
+
+  <rect x="0" y="0" width="132" height="77" fill="#3a3a3a" />
+  <rect x="28" y="33" width="10" height="10" fill="#ffffff" />
+  <text x="50" y="44" class="sans" font-size="16" font-weight="700" letter-spacing="2.5" fill="#ffffff">FINAL</text>
+
+  <!-- Mini OIAIC brand icon (flying-shears mark) -->
+  <g transform="translate(158, 19)">
+    <rect x="8" y="8" width="32" height="28" fill="#0078d7" />
+    <rect x="0" y="0" width="32" height="28" fill="#1a1a1a" stroke="#333333" stroke-width="1.5" />
+    <rect x="0" y="0" width="32" height="3" fill="#2d89ef" />
+    <g transform="translate(14, 11) scale(0.14)">
+      <polygon points="0,0 44,148 70,84" fill="#ffffff" />
+      <polygon points="0,0 70,84 138,68" fill="#5fb0ff" />
+    </g>
+  </g>
+
+  <text x="216" y="39" class="sans" font-size="22" font-weight="600" fill="#ffffff" letter-spacing="0.4">OIAIC 2026 DEC Test 1</text>
+  <text x="216" y="61" class="mono" font-size="12" fill="#8a8a8a">NOI 2026 Day 1 · FULL 48-POINT OFFICIAL SUITE · P-Core 0xFFFF</text>
+
+  <rect x="652" y="25" width="108" height="28" fill="#0078d7" />
+  <text x="706" y="44" class="chip-t" text-anchor="middle">TST-00001</text>
+
+  <rect x="772" y="25" width="194" height="28" fill="#aa00ff" />
+  <text x="869" y="44" class="chip-t" text-anchor="middle">devin/swe-2-1 · high</text>
+
+  <!-- Right summary KPI block -->
+  <rect x="1152" y="0" width="288" height="77" fill="#1c1c1c" />
+  <line x1="1152" y1="0" x2="1152" y2="77" stroke="#000000" stroke-width="1" />
+  <text x="1296" y="46" class="light" font-size="36" fill="#ffffff" text-anchor="middle" letter-spacing="2">30 <tspan fill="#666666" font-size="24">/ 300</tspan></text>
+  <text x="1296" y="66" class="mono" font-size="10.5" fill="#8a8a8a" text-anchor="middle" letter-spacing="0.9">OFFICIAL SCORE · 7 / 48 PASS</text>
+
+  <!-- Run Metadata Strip (y=102, h=86) -->
+  <g transform="translate(36, 102)">
+    <rect x="0" y="0" width="218" height="86" fill="#1b1b1b" />
+    <rect x="0" y="0" width="218" height="3" fill="#0078d7" />
+    <text x="20" y="28" class="lbl">DURATION</text>
+    <text x="20" y="66" class="light" font-size="34" fill="#ffffff">03:15:00</text>
+
+    <rect x="230" y="0" width="218" height="86" fill="#1b1b1b" />
+    <rect x="230" y="0" width="218" height="3" fill="#00aba9" />
+    <text x="250" y="28" class="lbl">TOOL CALLS</text>
+    <text x="250" y="66" class="light" font-size="34" fill="#ffffff">335</text>
+
+    <rect x="460" y="0" width="234" height="86" fill="#1b1b1b" />
+    <rect x="460" y="0" width="234" height="3" fill="#aa00ff" />
+    <text x="480" y="28" class="lbl">SNAPCOMPACT</text>
+    <text x="480" y="66" class="light" font-size="34" fill="#ffffff">×1</text>
+    <text x="536" y="61" class="mono" font-size="12" fill="#9a9a9a">90.7% → 17%</text>
+
+    <rect x="706" y="0" width="218" height="86" fill="#1b1b1b" />
+    <rect x="706" y="0" width="218" height="3" fill="#60a917" />
+    <text x="726" y="28" class="lbl">NOTEPAD</text>
+    <text x="726" y="66" class="light" font-size="34" fill="#ffffff">2018</text>
+    <text x="816" y="61" class="mono" font-size="12" fill="#9a9a9a">chars</text>
+
+    <rect x="936" y="0" width="202" height="86" fill="#1b1b1b" />
+    <rect x="936" y="0" width="202" height="3" fill="#f0a30a" />
+    <text x="956" y="28" class="lbl">FINAL CTX</text>
+    <text x="956" y="66" class="light" font-size="34" fill="#ffffff">64%</text>
+    <rect x="956" y="72" width="162" height="4" fill="#0d0d0d" />
+    <rect x="956" y="72" width="104" height="4" fill="#f0a30a" />
+
+    <rect x="1150" y="0" width="218" height="86" fill="#1b1b1b" />
+    <rect x="1150" y="0" width="218" height="3" fill="#4a5562" />
+    <text x="1170" y="28" class="lbl">AFFINITY · JUDGE</text>
+    <text x="1170" y="54" class="mono" font-size="13" font-weight="700" fill="#ffffff">P-Core 0xFFFF (High)</text>
+    <text x="1170" y="72" class="mono" font-size="11" fill="#8a8a8a">g++ -O2 -std=c++14 -static</text>
+  </g>
+
+  <!-- ==================== 3 Problem Cards (y=212, h=474) ==================== -->
+
+  <!-- Card 1: segment.cpp (25 test points) -->
+  <g transform="translate(36, 212)">
+    <rect x="0" y="0" width="444" height="474" fill="#1c1c1c" />
+    <rect x="0" y="0" width="444" height="4" fill="#60a917" />
+    <text x="24" y="38" class="lbl" fill="#60a917">T1 · TL 2.5s · 512 MiB</text>
+    <rect x="364" y="20" width="56" height="24" fill="#2a2a2a" />
+    <text x="392" y="36" class="mono" font-size="11" font-weight="700" fill="#d2d2d2" text-anchor="middle">2.5 KB</text>
+    <text x="24" y="76" class="sans" font-size="30" font-weight="600" fill="#ffffff">segment.cpp</text>
+
+    <text x="24" y="140" class="light" font-size="64" fill="#ffffff">20<tspan fill="#666666" font-size="36"> / 100</tspan></text>
+    <rect x="24" y="156" width="396" height="8" fill="#111111" />
+    <rect x="24" y="156" width="79" height="8" fill="#60a917" />
+    <rect x="103" y="156" width="63" height="8" fill="#f0a30a" />
+    <text x="24" y="180" class="mono" font-size="11.5" fill="#9bd85e">5 AC  ·  4 TLE  ·  16 WA  ·  4 pts/case</text>
+
+    <text x="24" y="212" class="lbl">TEST POINTS 01–25</text>
+    <g transform="translate(24, 224)">
+      <rect x="0" y="0" width="74" height="30" fill="#60a917" />
+      <text x="7" y="13" class="cell-id">#01</text>
+      <text x="67" y="13" class="cell-id" text-anchor="end">AC</text>
+      <text x="7" y="25" class="cell-sub">50ms</text>
+      <rect x="80" y="0" width="74" height="30" fill="#60a917" />
+      <text x="87" y="13" class="cell-id">#02</text>
+      <text x="147" y="13" class="cell-id" text-anchor="end">AC</text>
+      <text x="87" y="25" class="cell-sub">50ms</text>
+      <rect x="160" y="0" width="74" height="30" fill="#60a917" />
+      <text x="167" y="13" class="cell-id">#03</text>
+      <text x="227" y="13" class="cell-id" text-anchor="end">AC</text>
+      <text x="167" y="25" class="cell-sub">61ms</text>
+      <rect x="240" y="0" width="74" height="30" fill="#60a917" />
+      <text x="247" y="13" class="cell-id">#04</text>
+      <text x="307" y="13" class="cell-id" text-anchor="end">AC</text>
+      <text x="247" y="25" class="cell-sub">605ms</text>
+      <rect x="320" y="0" width="74" height="30" fill="#60a917" />
+      <text x="327" y="13" class="cell-id">#05</text>
+      <text x="387" y="13" class="cell-id" text-anchor="end">AC</text>
+      <text x="327" y="25" class="cell-sub">589ms</text>
+      <rect x="0" y="36" width="74" height="30" fill="#f0a30a" />
+      <text x="7" y="49" class="dark-id">#06</text>
+      <text x="67" y="49" class="dark-id" text-anchor="end">TLE</text>
+      <text x="7" y="61" class="dark-sub">>2.5s</text>
+      <rect x="80" y="36" width="74" height="30" fill="#f0a30a" />
+      <text x="87" y="49" class="dark-id">#07</text>
+      <text x="147" y="49" class="dark-id" text-anchor="end">TLE</text>
+      <text x="87" y="61" class="dark-sub">>2.5s</text>
+      <rect x="160" y="36" width="74" height="30" fill="#f0a30a" />
+      <text x="167" y="49" class="dark-id">#08</text>
+      <text x="227" y="49" class="dark-id" text-anchor="end">TLE</text>
+      <text x="167" y="61" class="dark-sub">>2.5s</text>
+      <rect x="240" y="36" width="74" height="30" fill="#e51400" />
+      <text x="247" y="49" class="cell-id">#09</text>
+      <text x="307" y="49" class="cell-id" text-anchor="end">WA</text>
+      <text x="247" y="61" class="cell-sub">36ms</text>
+      <rect x="320" y="36" width="74" height="30" fill="#e51400" />
+      <text x="327" y="49" class="cell-id">#10</text>
+      <text x="387" y="49" class="cell-id" text-anchor="end">WA</text>
+      <text x="327" y="61" class="cell-sub">28ms</text>
+      <rect x="0" y="72" width="74" height="30" fill="#e51400" />
+      <text x="7" y="85" class="cell-id">#11</text>
+      <text x="67" y="85" class="cell-id" text-anchor="end">WA</text>
+      <text x="7" y="97" class="cell-sub">2.30s</text>
+      <rect x="80" y="72" width="74" height="30" fill="#e51400" />
+      <text x="87" y="85" class="cell-id">#12</text>
+      <text x="147" y="85" class="cell-id" text-anchor="end">WA</text>
+      <text x="87" y="97" class="cell-sub">1.21s</text>
+      <rect x="160" y="72" width="74" height="30" fill="#e51400" />
+      <text x="167" y="85" class="cell-id">#13</text>
+      <text x="227" y="85" class="cell-id" text-anchor="end">WA</text>
+      <text x="167" y="97" class="cell-sub">678ms</text>
+      <rect x="240" y="72" width="74" height="30" fill="#e51400" />
+      <text x="247" y="85" class="cell-id">#14</text>
+      <text x="307" y="85" class="cell-id" text-anchor="end">WA</text>
+      <text x="247" y="97" class="cell-sub">268ms</text>
+      <rect x="320" y="72" width="74" height="30" fill="#e51400" />
+      <text x="327" y="85" class="cell-id">#15</text>
+      <text x="387" y="85" class="cell-id" text-anchor="end">WA</text>
+      <text x="327" y="97" class="cell-sub">166ms</text>
+      <rect x="0" y="108" width="74" height="30" fill="#e51400" />
+      <text x="7" y="121" class="cell-id">#16</text>
+      <text x="67" y="121" class="cell-id" text-anchor="end">WA</text>
+      <text x="7" y="133" class="cell-sub">33ms</text>
+      <rect x="80" y="108" width="74" height="30" fill="#e51400" />
+      <text x="87" y="121" class="cell-id">#17</text>
+      <text x="147" y="121" class="cell-id" text-anchor="end">WA</text>
+      <text x="87" y="133" class="cell-sub">25ms</text>
+      <rect x="160" y="108" width="74" height="30" fill="#e51400" />
+      <text x="167" y="121" class="cell-id">#18</text>
+      <text x="227" y="121" class="cell-id" text-anchor="end">WA</text>
+      <text x="167" y="133" class="cell-sub">26ms</text>
+      <rect x="240" y="108" width="74" height="30" fill="#e51400" />
+      <text x="247" y="121" class="cell-id">#19</text>
+      <text x="307" y="121" class="cell-id" text-anchor="end">WA</text>
+      <text x="247" y="133" class="cell-sub">49ms</text>
+      <rect x="320" y="108" width="74" height="30" fill="#e51400" />
+      <text x="327" y="121" class="cell-id">#20</text>
+      <text x="387" y="121" class="cell-id" text-anchor="end">WA</text>
+      <text x="327" y="133" class="cell-sub">32ms</text>
+      <rect x="0" y="144" width="74" height="30" fill="#e51400" />
+      <text x="7" y="157" class="cell-id">#21</text>
+      <text x="67" y="157" class="cell-id" text-anchor="end">WA</text>
+      <text x="7" y="169" class="cell-sub">29ms</text>
+      <rect x="80" y="144" width="74" height="30" fill="#e51400" />
+      <text x="87" y="157" class="cell-id">#22</text>
+      <text x="147" y="157" class="cell-id" text-anchor="end">WA</text>
+      <text x="87" y="169" class="cell-sub">108ms</text>
+      <rect x="160" y="144" width="74" height="30" fill="#e51400" />
+      <text x="167" y="157" class="cell-id">#23</text>
+      <text x="227" y="157" class="cell-id" text-anchor="end">WA</text>
+      <text x="167" y="169" class="cell-sub">56ms</text>
+      <rect x="240" y="144" width="74" height="30" fill="#f0a30a" />
+      <text x="247" y="157" class="dark-id">#24</text>
+      <text x="307" y="157" class="dark-id" text-anchor="end">TLE</text>
+      <text x="247" y="169" class="dark-sub">>2.5s</text>
+      <rect x="320" y="144" width="74" height="30" fill="#e51400" />
+      <text x="327" y="157" class="cell-id">#25</text>
+      <text x="387" y="157" class="cell-id" text-anchor="end">WA</text>
+      <text x="327" y="169" class="cell-sub">659ms</text>
+    </g>
+
+    <rect x="24" y="420" width="396" height="34" fill="#141414" />
+    <rect x="24" y="420" width="3" height="34" fill="#60a917" />
+    <text x="38" y="442" class="mono" font-size="11" fill="#c8c8c8">PT 1–5 AC (n≤20, k=2) · k=3 TLE · k≥4 missing</text>
+  </g>
+
+  <!-- Card 2: teleport.cpp (20 test points) -->
+  <g transform="translate(498, 212)">
+    <rect x="0" y="0" width="444" height="474" fill="#1c1c1c" />
+    <rect x="0" y="0" width="444" height="4" fill="#f0a30a" />
+    <text x="24" y="38" class="lbl" fill="#f0a30a">T2 · TL 3.5s · 1024 MiB</text>
+    <rect x="364" y="20" width="56" height="24" fill="#2a2a2a" />
+    <text x="392" y="36" class="mono" font-size="11" font-weight="700" fill="#d2d2d2" text-anchor="middle">4.4 KB</text>
+    <text x="24" y="76" class="sans" font-size="30" font-weight="600" fill="#ffffff">teleport.cpp</text>
+
+    <text x="24" y="140" class="light" font-size="64" fill="#ffffff">10<tspan fill="#666666" font-size="36"> / 100</tspan></text>
+    <rect x="24" y="156" width="396" height="8" fill="#111111" />
+    <rect x="24" y="156" width="40" height="8" fill="#60a917" />
+    <text x="24" y="180" class="mono" font-size="11.5" fill="#f7c85c">2 AC  ·  18 WA  ·  0 TLE  ·  5 pts/case</text>
+
+    <text x="24" y="212" class="lbl">TEST POINTS 01–20</text>
+    <g transform="translate(24, 224)">
+      <rect x="0" y="0" width="74" height="39" fill="#60a917" />
+      <text x="7" y="16" class="cell-id">#01</text>
+      <text x="67" y="16" class="cell-id" text-anchor="end">AC</text>
+      <text x="7" y="31" class="cell-sub">25ms</text>
+      <rect x="80" y="0" width="74" height="39" fill="#e51400" />
+      <text x="87" y="16" class="cell-id">#02</text>
+      <text x="147" y="16" class="cell-id" text-anchor="end">WA</text>
+      <text x="87" y="31" class="cell-sub">21ms</text>
+      <rect x="160" y="0" width="74" height="39" fill="#e51400" />
+      <text x="167" y="16" class="cell-id">#03</text>
+      <text x="227" y="16" class="cell-id" text-anchor="end">WA</text>
+      <text x="167" y="31" class="cell-sub">22ms</text>
+      <rect x="240" y="0" width="74" height="39" fill="#e51400" />
+      <text x="247" y="16" class="cell-id">#04</text>
+      <text x="307" y="16" class="cell-id" text-anchor="end">WA</text>
+      <text x="247" y="31" class="cell-sub">22ms</text>
+      <rect x="320" y="0" width="74" height="39" fill="#60a917" />
+      <text x="327" y="16" class="cell-id">#05</text>
+      <text x="387" y="16" class="cell-id" text-anchor="end">AC</text>
+      <text x="327" y="31" class="cell-sub">28ms</text>
+      <rect x="0" y="45" width="74" height="39" fill="#e51400" />
+      <text x="7" y="61" class="cell-id">#06</text>
+      <text x="67" y="61" class="cell-id" text-anchor="end">WA</text>
+      <text x="7" y="76" class="cell-sub">23ms</text>
+      <rect x="80" y="45" width="74" height="39" fill="#e51400" />
+      <text x="87" y="61" class="cell-id">#07</text>
+      <text x="147" y="61" class="cell-id" text-anchor="end">WA</text>
+      <text x="87" y="76" class="cell-sub">621ms</text>
+      <rect x="160" y="45" width="74" height="39" fill="#e51400" />
+      <text x="167" y="61" class="cell-id">#08</text>
+      <text x="227" y="61" class="cell-id" text-anchor="end">WA</text>
+      <text x="167" y="76" class="cell-sub">1.12s</text>
+      <rect x="240" y="45" width="74" height="39" fill="#e51400" />
+      <text x="247" y="61" class="cell-id">#09</text>
+      <text x="307" y="61" class="cell-id" text-anchor="end">WA</text>
+      <text x="247" y="76" class="cell-sub">1.25s</text>
+      <rect x="320" y="45" width="74" height="39" fill="#e51400" />
+      <text x="327" y="61" class="cell-id">#10</text>
+      <text x="387" y="61" class="cell-id" text-anchor="end">WA</text>
+      <text x="327" y="76" class="cell-sub">429ms</text>
+      <rect x="0" y="90" width="74" height="39" fill="#e51400" />
+      <text x="7" y="106" class="cell-id">#11</text>
+      <text x="67" y="106" class="cell-id" text-anchor="end">WA</text>
+      <text x="7" y="121" class="cell-sub">462ms</text>
+      <rect x="80" y="90" width="74" height="39" fill="#e51400" />
+      <text x="87" y="106" class="cell-id">#12</text>
+      <text x="147" y="106" class="cell-id" text-anchor="end">WA</text>
+      <text x="87" y="121" class="cell-sub">1.03s</text>
+      <rect x="160" y="90" width="74" height="39" fill="#e51400" />
+      <text x="167" y="106" class="cell-id">#13</text>
+      <text x="227" y="106" class="cell-id" text-anchor="end">WA</text>
+      <text x="167" y="121" class="cell-sub">1.01s</text>
+      <rect x="240" y="90" width="74" height="39" fill="#e51400" />
+      <text x="247" y="106" class="cell-id">#14</text>
+      <text x="307" y="106" class="cell-id" text-anchor="end">WA</text>
+      <text x="247" y="121" class="cell-sub">973ms</text>
+      <rect x="320" y="90" width="74" height="39" fill="#e51400" />
+      <text x="327" y="106" class="cell-id">#15</text>
+      <text x="387" y="106" class="cell-id" text-anchor="end">WA</text>
+      <text x="327" y="121" class="cell-sub">984ms</text>
+      <rect x="0" y="135" width="74" height="39" fill="#e51400" />
+      <text x="7" y="151" class="cell-id">#16</text>
+      <text x="67" y="151" class="cell-id" text-anchor="end">WA</text>
+      <text x="7" y="166" class="cell-sub">465ms</text>
+      <rect x="80" y="135" width="74" height="39" fill="#e51400" />
+      <text x="87" y="151" class="cell-id">#17</text>
+      <text x="147" y="151" class="cell-id" text-anchor="end">WA</text>
+      <text x="87" y="166" class="cell-sub">2.19s</text>
+      <rect x="160" y="135" width="74" height="39" fill="#e51400" />
+      <text x="167" y="151" class="cell-id">#18</text>
+      <text x="227" y="151" class="cell-id" text-anchor="end">WA</text>
+      <text x="167" y="166" class="cell-sub">2.56s</text>
+      <rect x="240" y="135" width="74" height="39" fill="#e51400" />
+      <text x="247" y="151" class="cell-id">#19</text>
+      <text x="307" y="151" class="cell-id" text-anchor="end">WA</text>
+      <text x="247" y="166" class="cell-sub">2.49s</text>
+      <rect x="320" y="135" width="74" height="39" fill="#e51400" />
+      <text x="327" y="151" class="cell-id">#20</text>
+      <text x="387" y="151" class="cell-id" text-anchor="end">WA</text>
+      <text x="327" y="166" class="cell-sub">2.37s</text>
+    </g>
+
+    <rect x="24" y="420" width="396" height="34" fill="#141414" />
+    <rect x="24" y="420" width="3" height="34" fill="#e51400" />
+    <text x="38" y="442" class="mono" font-size="11" fill="#ff9e92">BUG: ll den = n - s - SB;  // s double-counted</text>
+  </g>
+
+  <!-- Card 3: pudding.cpp (3 interactive test points) -->
+  <g transform="translate(960, 212)">
+    <rect x="0" y="0" width="444" height="474" fill="#1c1c1c" />
+    <rect x="0" y="0" width="444" height="4" fill="#e51400" />
+    <text x="24" y="38" class="lbl" fill="#e51400">T3 · TL 10.0s · 1024 MiB</text>
+    <rect x="356" y="20" width="64" height="24" fill="#2a2a2a" />
+    <text x="388" y="36" class="mono" font-size="11" font-weight="700" fill="#d2d2d2" text-anchor="middle">55.8 KB</text>
+    <text x="24" y="76" class="sans" font-size="30" font-weight="600" fill="#ffffff">pudding.cpp</text>
+
+    <text x="24" y="140" class="light" font-size="64" fill="#ffffff">0<tspan fill="#666666" font-size="36"> / 100</tspan></text>
+    <rect x="24" y="156" width="396" height="8" fill="#111111" />
+    <text x="24" y="180" class="mono" font-size="11.5" fill="#ff8f82">0 AC  ·  3 WA  ·  1107-NODE TREE</text>
+
+    <text x="24" y="212" class="lbl">INTERACTIVE POINTS (10 / 20 / 70)</text>
+    <g transform="translate(24, 224)">
+      <rect x="0" y="0" width="396" height="52" fill="#e51400" />
+      <text x="14" y="22" class="row-id">#01 WA   10 pts · W=35 · t=35</text>
+      <text x="14" y="40" class="row-sub">28ms · Case #1: exp 16, got 18 (+2)</text>
+
+      <rect x="0" y="62" width="396" height="52" fill="#e51400" />
+      <text x="14" y="84" class="row-id">#02 WA   20 pts · W=3000 · t=430 (prime)</text>
+      <text x="14" y="102" class="row-sub">24ms · Case #1: exp 2287, got 2289 (+2)</text>
+
+      <rect x="0" y="124" width="396" height="52" fill="#e51400" />
+      <text x="14" y="146" class="row-id">#03 WA   70 pts · W=3000 · t=3000</text>
+      <text x="14" y="164" class="row-sub">49ms · Case #1: exp 1872, got 1874 (+2)</text>
+    </g>
+
+    <rect x="24" y="420" width="396" height="34" fill="#141414" />
+    <rect x="24" y="420" width="3" height="34" fill="#e51400" />
+    <text x="38" y="442" class="mono" font-size="11" fill="#ff9e92">BUG: if (nxt &lt; 0) return -nxt + 1;  // should be -1</text>
+  </g>
+
+  <!-- ==================== Bottom Autopsy (y=708, h=188) ==================== -->
+  <g transform="translate(36, 708)">
+    <rect x="0" y="0" width="1368" height="188" fill="#181818" />
+    <rect x="0" y="0" width="1368" height="3" fill="#0078d7" />
+
+    <text x="26" y="32" class="lbl" fill="#2d89ef">POST-MATCH AUTOPSY · 3-CHARACTER WHAT-IF (FULL 48-POINT RE-JUDGE, NOT IN OFFICIAL SCORE)</text>
+
+    <rect x="26" y="48" width="466" height="114" fill="#121212" />
+    <rect x="26" y="48" width="4" height="114" fill="#00aba9" />
+    <text x="46" y="75" class="mono" font-size="13" font-weight="700" fill="#00aba9">teleport.cpp  (remove "-s-", 2 chars)</text>
+    <text x="46" y="102" class="mono" font-size="12" fill="#ff8f82">-  ll den = n - s - SB;</text>
+    <text x="46" y="122" class="mono" font-size="12" fill="#8ce03f">+  ll den = n - SB;</text>
+    <text x="46" y="148" class="mono" font-size="13" font-weight="700" fill="#ffffff">10 → <tspan fill="#60a917">45 / 100</tspan>  (PT 01–09 ALL AC · max 1.22s)</text>
+
+    <rect x="510" y="48" width="522" height="114" fill="#121212" />
+    <rect x="510" y="48" width="4" height="114" fill="#aa00ff" />
+    <text x="530" y="75" class="mono" font-size="13" font-weight="700" fill="#c77dff">pudding.cpp  ("+" → "-", 1 char · official floor)</text>
+    <text x="530" y="102" class="mono" font-size="12" fill="#ff8f82">-  if (nxt &lt; 0) return -nxt + 1;</text>
+    <text x="530" y="122" class="mono" font-size="12" fill="#8ce03f">+  if (nxt &lt; 0) return -nxt - 1;</text>
+    <text x="530" y="148" class="mono" font-size="13" font-weight="700" fill="#ffffff">0 → <tspan fill="#60a917">21 / 100</tspan>  (PT1: 7 · PT2: 3 · PT3: 11 · Q9·S40)</text>
+
+    <rect x="1050" y="48" width="292" height="114" fill="#1e1e1e" />
+    <rect x="1050" y="48" width="292" height="3" fill="#60a917" />
+    <text x="1072" y="75" class="lbl">3-CHAR SCORE DELTA</text>
+    <text x="1072" y="122" class="light" font-size="44" fill="#ffffff">30 <tspan fill="#666666" font-size="26">→</tspan> <tspan fill="#60a917">86</tspan><tspan fill="#666666" font-size="26"> / 300</tspan></text>
+    <text x="1072" y="147" class="mono" font-size="11" fill="#9a9a9a">+56 pts lost to 3 characters</text>
+  </g>
+
+  <text x="36" y="920" class="mono" font-size="11" fill="#5a5a5a">OIAIC · CCF NOI 2026 Day 1 · Full Official Data · P-Core 0xFFFF High · 2026-12-22 23:46</text>
+  <text x="1404" y="920" class="mono" font-size="11" fill="#5a5a5a" text-anchor="end">submissions/TST-00001</text>
+</svg>

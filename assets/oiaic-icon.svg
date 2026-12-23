@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <!-- Faint architectural grid matching obs-standby.svg -->
+    <pattern id="iconGrid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#171717" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <style>
+    .wordmark {
+      font-family: "Segoe UI Light", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+      font-size: 54px;
+      font-weight: 300;
+      letter-spacing: 16px;
+      fill: #ffffff;
+    }
+  </style>
+
+  <!-- Flat #111111 studio canvas + faint grid texture -->
+  <rect x="0" y="0" width="512" height="512" fill="#111111" />
+  <rect x="0" y="0" width="512" height="512" fill="url(#iconGrid)" />
+
+  <!-- Subtle corner registration ticks matching standby animation -->
+  <g stroke="#2a2a2a" stroke-width="2" fill="none">
+    <path d="M 28 48 L 28 28 L 48 28" />
+    <path d="M 464 28 L 484 28 L 484 48" />
+    <path d="M 28 464 L 28 484 L 48 484" />
+    <path d="M 464 484 L 484 484 L 484 464" />
+  </g>
+
+  <!-- Rear architectural offset tile (Windows 10 Modern layered VM plane) -->
+  <rect x="148" y="114" width="256" height="214" fill="#0078d7" />
+
+  <!-- Front dark VM viewport tile -->
+  <rect x="108" y="74" width="256" height="214" fill="#1a1a1a" stroke="#2d2d2d" stroke-width="2" />
+  <!-- Crisp top window rail -->
+  <rect x="108" y="74" width="256" height="24" fill="#232323" />
+  <rect x="108" y="74" width="256" height="3" fill="#2d89ef" />
+  <!-- Minimal square window controls -->
+  <rect x="314" y="83" width="6" height="6" fill="#4a4a4a" />
+  <rect x="328" y="83" width="6" height="6" fill="#4a4a4a" />
+  <rect x="342" y="83" width="6" height="6" fill="#0078d7" />
+
+  <!-- Faint minimalist code / terminal texture inside viewport -->
+  <g opacity="0.22">
+    <rect x="134" y="124" width="44" height="6" fill="#2d89ef" />
+    <rect x="186" y="124" width="84" height="6" fill="#ffffff" />
+    <rect x="134" y="144" width="122" height="6" fill="#ffffff" />
+    <rect x="150" y="164" width="50" height="6" fill="#00aba9" />
+    <rect x="238" y="164" width="44" height="6" fill="#ffffff" />
+    <rect x="150" y="184" width="96" height="6" fill="#ffffff" />
+    <rect x="134" y="204" width="56" height="6" fill="#60a917" />
+    <rect x="134" y="224" width="32" height="6" fill="#aa00ff" />
+    <rect x="174" y="224" width="64" height="6" fill="#ffffff" />
+    <rect x="134" y="244" width="82" height="6" fill="#ffffff" opacity="0.55" />
+  </g>
+
+  <!-- Crisp active target node (square pixel focus point) -->
+  <rect x="218" y="164" width="10" height="10" fill="#2d89ef" />
+  <g stroke="#2d89ef" stroke-width="2" fill="none" opacity="0.55">
+    <path d="M 209 167 L 209 155 L 221 155" />
+  </g>
+
+  <!-- Clean, integrated two-tone "flying-shears" (飞剪式) dart cursor — no chunky sticker outline -->
+  <g transform="translate(228, 174) scale(0.62)">
+    <polygon points="0,0 44,148 70,84" fill="#ffffff" />
+    <polygon points="0,0 70,84 138,68" fill="#5fb0ff" />
+  </g>
+
+  <!-- Minimal bottom accent rule + clean Segoe UI Light wordmark -->
+  <text class="wordmark" x="264" y="416" text-anchor="middle">OIAIC</text>
+  <rect x="224" y="438" width="64" height="3" fill="#0078d7" />
+</svg>

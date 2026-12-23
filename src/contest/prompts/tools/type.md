@@ -1,0 +1,1 @@
+Enqueue literal ASCII text (\n for Enter, \t for Tab) on a US Linux virtual keyboard at rate-limited speed. Special keys (including the Linux `super` key) are sent via `press`. Returns immediately with the remaining keys and estimated queue time.

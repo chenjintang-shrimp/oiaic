@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1360 765" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" style="display:block;background:#111111">
+  <defs>
+    <pattern id="metroGrid" width="85" height="85" patternUnits="userSpaceOnUse">
+      <path d="M 85 0 L 0 0 0 85" fill="none" stroke="#181818" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <style>
+    .bg { fill: #111111; }
+    .wordmark {
+      font-family: "Segoe UI Light", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+      font-size: 76px;
+      font-weight: 300;
+      letter-spacing: 12px;
+      fill: #ffffff;
+    }
+
+    /* Ambient background Metro live tiles */
+    .tile {
+      opacity: 0;
+      animation: tilePulse var(--dur, 8s) cubic-bezier(0.4, 0, 0.2, 1) var(--delay, 0s) infinite;
+    }
+    @keyframes tilePulse {
+      0%, 100% { opacity: 0.02; }
+      35%      { opacity: var(--peak, 0.22); }
+      55%      { opacity: var(--peak, 0.22); }
+      85%      { opacity: 0.02; }
+    }
+
+    /* 3x3 choreographed Metro sliding tiles (step = 38px) */
+    .mark-tile {
+      animation: metroOrbit 9.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+      will-change: transform;
+    }
+    .mt-blue   { fill: #0078d7; animation-delay: 0s; }
+    .mt-teal   { fill: #00aba9; animation-delay: -2.32s; }
+    .mt-purple { fill: #aa00ff; animation-delay: -4.64s; }
+    .mt-green  { fill: #60a917; animation-delay: -6.96s; }
+
+    @keyframes metroOrbit {
+      0%, 6%       { transform: translate(0px, 0px); }
+      12.5%, 18.5% { transform: translate(38px, 0px); }
+      25%, 31%     { transform: translate(76px, 0px); }
+      37.5%, 43.5% { transform: translate(76px, 38px); }
+      50%, 56%     { transform: translate(76px, 76px); }
+      62.5%, 68.5% { transform: translate(38px, 76px); }
+      75%, 81%     { transform: translate(0px, 76px); }
+      87.5%, 93.5% { transform: translate(0px, 38px); }
+      100%         { transform: translate(0px, 0px); }
+    }
+
+    /* Center core subtle heartbeat */
+    .core-dot {
+      fill: #ffffff;
+      animation: coreBlink 2.4s steps(1, end) infinite;
+    }
+    @keyframes coreBlink {
+      0%, 68%  { opacity: 0.9; }
+      70%, 100% { opacity: 0.2; }
+    }
+
+    /* Authentic Windows 8 5-square sweeping progress loader */
+    .win-dot {
+      fill: #2d89ef;
+      opacity: 0;
+      animation: winSweep 3.4s cubic-bezier(0.05, 0.65, 0.95, 0.35) infinite;
+      will-change: transform, opacity;
+    }
+    .wd-1 { animation-delay: 0s; }
+    .wd-2 { animation-delay: 0.16s; }
+    .wd-3 { animation-delay: 0.32s; }
+    .wd-4 { animation-delay: 0.48s; }
+    .wd-5 { animation-delay: 0.64s; }
+
+    @keyframes winSweep {
+      0%   { transform: translateX(0px);   opacity: 0; }
+      10%  { opacity: 1; }
+      70%  { opacity: 1; }
+      82%  { transform: translateX(286px); opacity: 0; }
+      100% { transform: translateX(286px); opacity: 0; }
+    }
+
+    /* Subtle top scan bar */
+    .scan-bar {
+      fill: #2d89ef;
+      animation: topScan 7.2s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+    }
+    @keyframes topScan {
+      0%   { transform: translateX(-260px); opacity: 0; }
+      12%  { opacity: 1; }
+      88%  { opacity: 1; }
+      100% { transform: translateX(1360px); opacity: 0; }
+    }
+  </style>
+
+  <!-- Base canvas & 16x9 architectural Metro grid (85x85 cells) -->
+  <rect class="bg" x="0" y="0" width="1360" height="765" />
+  <rect x="0" y="0" width="1360" height="765" fill="url(#metroGrid)" />
+
+  <!-- Ambient breathing Metro tiles across the 16x9 grid -->
+  <g id="ambientTiles">
+    <rect class="tile" x="86"   y="86"  width="83" height="83" fill="#0078d7" style="--peak:0.18; --dur:9.2s; --delay:-1.4s" />
+    <rect class="tile" x="171"  y="171" width="83" height="83" fill="#1e1e1e" style="--peak:0.85; --dur:7.6s; --delay:-3.1s" />
+    <rect class="tile" x="256"  y="86"  width="83" height="83" fill="#00aba9" style="--peak:0.14; --dur:10.5s; --delay:-6.2s" />
+    <rect class="tile" x="86"   y="511" width="83" height="83" fill="#aa00ff" style="--peak:0.15; --dur:8.8s; --delay:-4.5s" />
+    <rect class="tile" x="171"  y="596" width="83" height="83" fill="#1e1e1e" style="--peak:0.85; --dur:9.8s; --delay:-2.0s" />
+    <rect class="tile" x="341"  y="596" width="83" height="83" fill="#60a917" style="--peak:0.14; --dur:11.0s; --delay:-7.4s" />
+    <rect class="tile" x="596"  y="86"  width="83" height="83" fill="#1e1e1e" style="--peak:0.75; --dur:8.4s; --delay:-5.1s" />
+    <rect class="tile" x="766"  y="596" width="83" height="83" fill="#1e1e1e" style="--peak:0.75; --dur:9.0s; --delay:-1.8s" />
+    <rect class="tile" x="1021" y="86"  width="83" height="83" fill="#aa00ff" style="--peak:0.15; --dur:10.2s; --delay:-3.7s" />
+    <rect class="tile" x="1106" y="171" width="83" height="83" fill="#1e1e1e" style="--peak:0.85; --dur:7.9s; --delay:-0.9s" />
+    <rect class="tile" x="1191" y="86"  width="83" height="83" fill="#0078d7" style="--peak:0.20; --dur:8.6s; --delay:-5.6s" />
+    <rect class="tile" x="1191" y="256" width="83" height="83" fill="#00aba9" style="--peak:0.14; --dur:9.4s; --delay:-2.8s" />
+    <rect class="tile" x="1021" y="511" width="83" height="83" fill="#60a917" style="--peak:0.16; --dur:10.8s; --delay:-6.9s" />
+    <rect class="tile" x="1106" y="596" width="83" height="83" fill="#0078d7" style="--peak:0.17; --dur:8.2s; --delay:-4.1s" />
+    <rect class="tile" x="1191" y="511" width="83" height="83" fill="#1e1e1e" style="--peak:0.85; --dur:7.4s; --delay:-1.2s" />
+    <rect class="tile" x="256"  y="256" width="83" height="83" fill="#1e1e1e" style="--peak:0.65; --dur:9.6s; --delay:-8.0s" />
+  </g>
+
+  <!-- Subtle top Metro accent rail & sweeping beam -->
+  <rect x="0" y="0" width="1360" height="3" fill="#1c1c1c" />
+  <rect class="scan-bar" x="0" y="0" width="260" height="3" />
+
+  <!-- Corner registration ticks -->
+  <g stroke="#333333" stroke-width="2" fill="none">
+    <path d="M 24 44 L 24 24 L 44 24" />
+    <path d="M 1316 24 L 1336 24 L 1336 44" />
+    <path d="M 24 721 L 24 741 L 44 741" />
+    <path d="M 1316 741 L 1336 741 L 1336 721" />
+  </g>
+
+  <!-- Centerpiece lockup: 3x3 sliding Metro mark + OIAIC + Windows 8 loader -->
+  <g transform="translate(460, 328)">
+    <!-- 3x3 slot track background -->
+    <g fill="#191919" stroke="#242424" stroke-width="1">
+      <rect x="0"  y="0"  width="32" height="32" />
+      <rect x="38" y="0"  width="32" height="32" />
+      <rect x="76" y="0"  width="32" height="32" />
+      <rect x="0"  y="38" width="32" height="32" />
+      <rect x="76" y="38" width="32" height="32" />
+      <rect x="0"  y="76" width="32" height="32" />
+      <rect x="38" y="76" width="32" height="32" />
+      <rect x="76" y="76" width="32" height="32" />
+    </g>
+
+    <!-- Fixed center core -->
+    <rect x="38" y="38" width="32" height="32" fill="#252525" />
+    <rect class="core-dot" x="50" y="50" width="8" height="8" />
+
+    <!-- 4 orbiting Metro accent tiles -->
+    <rect class="mark-tile mt-blue"   x="0" y="0" width="32" height="32" />
+    <rect class="mark-tile mt-teal"   x="0" y="0" width="32" height="32" />
+    <rect class="mark-tile mt-purple" x="0" y="0" width="32" height="32" />
+    <rect class="mark-tile mt-green"  x="0" y="0" width="32" height="32" />
+
+    <!-- Wordmark + Windows 8 5-square sweeping loader -->
+    <g transform="translate(148, 0)">
+      <text class="wordmark" x="0" y="70">OIAIC</text>
+      <rect x="2" y="96" width="292" height="6" fill="#1b1b1b" />
+      <g transform="translate(2, 96)">
+        <rect class="win-dot wd-1" x="0" y="0" width="6" height="6" />
+        <rect class="win-dot wd-2" x="0" y="0" width="6" height="6" />
+        <rect class="win-dot wd-3" x="0" y="0" width="6" height="6" />
+        <rect class="win-dot wd-4" x="0" y="0" width="6" height="6" />
+        <rect class="win-dot wd-5" x="0" y="0" width="6" height="6" />
+      </g>
+    </g>
+  </g>
+</svg>

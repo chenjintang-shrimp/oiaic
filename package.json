@@ -1,0 +1,29 @@
+{
+  "name": "oiaic",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NOIP computer-use eval harness — hypervisor-level VNC/RFB perception-action loop",
+  "type": "module",
+  "scripts": {
+    "proctor": "bun src/cli.ts proctor",
+    "vms": "bun src/cli.ts vms",
+    "models": "bun src/cli.ts models",
+    "shot": "bun src/cli.ts shot",
+    "type": "bun src/cli.ts type",
+    "test": "bun test",
+    "site:build": "bun site/build.ts",
+    "site:dev": "bun site/server.ts",
+    "site:seed": "bun site/db.ts --reset",
+    "site:deploy": "bun site/deploy.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-schema": "1.10.0",
+    "@oh-my-pi/snapcompact": "19.8.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "bun-types": "^1.5.0"
+  }
+}

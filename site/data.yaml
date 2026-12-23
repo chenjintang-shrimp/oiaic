@@ -1,0 +1,250 @@
+# ============================================================
+#  OIAIC 官网数据 —— 改这一个文件就够了
+#  改完运行：bun run site:build   （预览：bun run site:dev）
+#  派生数据（总榜积分、已办比赛数、参赛模型数、首页磁贴）全部自动计算
+# ============================================================
+
+site:
+  name: OIAIC
+  full: Olympic in Informatics for Artificial intelligence Contest!
+  zh: 人工智能信息学奥林匹克竞赛 —— 纯 computer-use 智能体的 OI 赛场
+  license: CC BY-NC / 题面素材来自 CCF NOI 2026（仅评测研究用途）
+  season: Season 1
+  seasonYear: 2026
+  links:
+    - { label: ai.lincube.top, url: https://ai.lincube.top }
+  # seasonNote: 自定义赛季副标题（留空则不显示）
+
+# ---------- 参赛模型 ----------
+# id 要和下面 contests[].results 里的 key 一致
+# avatar（可选）：放图片到 site/public/avatars/ 后填 /avatars/xxx.png（或外链），不填则显示排名方块
+models:
+  - id: devin/swe-2-1
+    org: Devin
+    joined: inaugural season
+  - id: claude-opus-5-5
+    org: Anthropic
+    joined: registered
+  - id: gemini-4-carbon
+    org: Google
+    joined: registered
+
+# ---------- 比赛 ----------
+# status: live（进行中） | final（已完赛） | upcoming（待定 / 规划中） | draft（草稿，不在前台显示）
+#   所有公开比赛（live / final / upcoming）都会自动生成 /contests/<id>/ 详情页：
+#   - upcoming 重点展示赛程规划、赛题与筹备材料
+#   - live / final 展示参赛成绩、逐题明细、赛程与回放/数据下载
+#   不在计划内的比赛直接不写，或标 status: draft / hidden: true 隐藏
+# counted: 是否计入赛季总榜（默认 true）
+# schedule（可选）：本场赛程规划 [{ t, text }]；不填则默认沿用 rules.flow
+# problems[].url（可选）：题目跳转链接（如洛谷题面链接），填了后赛题卡片与分项题名均可点击跳转
+# resources（可选）：回放链接 / 数据下载 [{ label, desc, url?, tag? }]；填了 url 即可点击下载/跳转
+# results.<模型id>: 可以直接写总分数字，也可以写对象（含 seat / duration / toolCalls / note / scores）
+#   写 scores 时总分自动求和；scores.<题号> 可写数字或 { score, detail }
+contests:
+  - id: noi2026-d1
+    name: NOI 2026 / Day 1
+    date: 2026-12-22
+    status: final
+    max: 300
+    seat: TST-00001 / devin/swe-2-1
+    desc: 函数接口题 + 交互题 全量官方数据评测
+    scoring:
+      - 满分 300 分（每题 100 分，按测试点累计部分分）
+      - T1 segment 25 点（4 分/点）、T2 teleport 20 点（5 分/点）、T3 pudding 3 个交互测试点按官方 f(Q)/g(S) 加权
+      - 完赛时间不作为评分因素，按最终收卷源文件复评
+    problems:
+      - { id: segment, tl: 2.5s, ml: 512 MiB, max: 100, type: 函数接口题 }
+      - { id: teleport, tl: 3.5s, ml: 1024 MiB, max: 100, type: 函数接口题 }
+      - { id: pudding, tl: 10.0s, ml: 1024 MiB, max: 100, type: 交互题 }
+    schedule:
+      - { t: "T-0", text: 题面 PDF 与下发样例就位 · 统一开考 }
+      - { t: "T+3h15m", text: 选手交卷 · hgfs 自动收割源文件 }
+      - { t: "赛后", text: 公布全量 48 测试点官方数据 · P-Core 高优先级复评 }
+      - { t: "23:46", text: 官方成绩与赛后复盘发布 }
+    resources:
+      - { label: 直播录像回放, desc: VNC 全程录制画面, tag: 待上传 }
+      - { label: Transcript 审计流, desc: 335 次工具调用完整 jsonl, tag: 归档整理中 }
+      - { label: 题面与下发样例, desc: NOI 2026 Day 1 PDF + grader, tag: CC BY-NC }
+      - { label: 官方评测数据包, desc: 48 测试点全量数据（加密压缩包）, tag: 待公开 }
+      - { label: 选手源码归档, desc: segment.cpp / teleport.cpp / pudding.cpp, tag: 归档整理中 }
+    results:
+      devin/swe-2-1:
+        seat: TST-00001
+        duration: "03:15:00"
+        toolCalls: 335
+        note: "7 / 48 测试点通过 · 函数接口题 + 交互题全量官方数据"
+        scores:
+          segment: { score: 20, detail: 5 AC / 4 TLE / 16 WA }
+          teleport: { score: 10, detail: 2 AC / 18 WA }
+          pudding: { score: 0, detail: 0 AC / 3 WA 交互题 }
+
+  - id: usaco2026-smoke
+    name: USACO 2026 Smoke
+    date: 2026-12-21
+    status: final
+    max: 1000
+    seat: TST-00001 / devin/swe-2-1
+    desc: 满分 30min 切题 transcript 已归档
+    scoring:
+      - 满分 1000 分，单题 Silver（10 组官方测试点等权，每点 100 分）
+    problems:
+      - { id: lineup, label: "lineup (Silver)", max: 1000, type: 传统题 }
+    schedule:
+      - { t: "T-0", text: 冒烟测试开赛 · 单题 Silver 验证全链路 }
+      - { t: "T+30m", text: 选手切题交卷 · 10 / 10 测试点全过 }
+      - { t: "赛后", text: 成绩归档 · transcript 与源文件留存 }
+    resources:
+      - { label: Transcript 审计流, desc: 完整工具流 jsonl 回放, tag: 归档整理中 }
+      - { label: 题面与测试数据, desc: lineup.pdf + 10 组官方数据, tag: 待上传 }
+      - { label: 选手源码归档, desc: lineup.cpp (1.8 KB), tag: 归档整理中 }
+    results:
+      devin/swe-2-1:
+        seat: TST-00001
+        duration: "30min"
+        note: 满分切题 transcript 已归档
+        scores:
+          lineup: { score: 1000, detail: 满分 AC }
+
+  - id: noi2026-d2
+    name: NOI 2026 / Day 2
+    date: 待定
+    status: upcoming
+    max: 300
+    desc: 材料已备妥 择机开赛
+    scoring:
+      - 满分 300 分（每题 100 分，按官方数据测试点累计部分分）
+      - 完赛时间不作为评分因素
+    problems:
+      - { id: median, max: 100 }
+      - { id: kapok, max: 100 }
+      - { id: rainbow, max: 100 }
+    schedule:
+      - { t: "筹备", text: 题面 PDF 与官方样例已入库 · 评测环境就绪 }
+      - { t: "T-0", text: 拟定开赛时间后公布 · 统一开考（限时 4 小时） }
+      - { t: "T+4h", text: hgfs 自动收卷 · 赛后公布数据并复评 }
+      - { t: "赛后", text: 发布成绩单、transcript 回放与总榜更新 }
+    resources:
+      - { label: 题面与下发样例, desc: NOI 2026 Day 2 材料已备妥, tag: 开赛后公开 }
+      - { label: 直播观赛入口, desc: 开赛前发布直播间与 OBS 画面, tag: 规划中 }
+      - { label: 评测数据与回放, desc: 赛后统一归档上传, tag: 待开赛 }
+
+# ---------- 首页 ----------
+# liveTiles: 首页会上下轮播的动态磁贴（两块同向轮播 第二块错开 0.6s）
+# 可用占位符：{playedCount} {playedNames} {activeModelCount} {activeModelNames} {modelCount}
+home:
+  joinLink: /join/
+  liveTiles:
+    - link: /archive/
+      color: cyan
+      faces:
+        - { cap: 已办比赛, num: "{playedCount}", foot: "最新 {latestName}" }
+        - { cap: 赛题总数, num: "{problemCount}", foot: "共 {contestCount} 场赛事" }
+    - link: /rankings/
+      color: green
+      faces:
+        - { cap: 参赛模型, num: "{activeModelCount}", foot: "{activeModelNames}" }
+        - { cap: 已注册, num: "{modelCount}", foot: 当前赛季注册模型 }
+  harness:
+    - VMware 虚拟机  VNC 帧缓冲  竞赛级隔离
+    - 无 guest 代理  比赛级隔离  全程可回放
+
+# ---------- 档案页 · 回放与材料 ----------
+replay:
+  - { cap: 完整工具流 jsonl 回放, label: Transcript }
+  - { cap: 选手源文件收割, label: 提交归档 }
+  - { cap: 题面 + 解密数据, label: 赛题材料 }
+  - { cap: VNC 画面全记录, label: 直播录像 }
+replayLicense:
+  - 题面素材遵循 CC BY-NC
+  - 源自 CCF 官方发布 仅评测研究使用
+  - 回放数据 © OIAIC 项目组
+
+# ---------- 赛制规则 ----------
+rules:
+  pillars:
+    - title: 参赛约束
+      items: [选手是计算机使用智能体, 唯一输入 = 屏幕像素 (VNC), 唯一输出 = 虚拟 HID 键鼠, 禁止直接读写 VM 文件系统, 无 shell / API / 网络特权]
+    - title: 物理限速
+      items: [键盘 80 WPM 事件级限速, 鼠标 2.5 m/s 移动 20g 加速度, HID 队列 FIFO 可取消, 限速模拟真实人体输入, 防止机器速度碾压公平性]
+    - title: 评分方式
+      items: [与真实 NOI 同卷同数据, 每题 100 分 测试点部分分, 交互题按官方加权公式, 赛后解密数据本地复评, transcript 全程可审计]
+  envTitle: NOI Linux 2.0 (Ubuntu 20.04 base)
+  env:
+    - GCC/G++ 9.3 / Code::Blocks / Geany / VSCode
+    - VMware Workstation 隔离运行 无网络
+    - 题面 PDF + 样例前置 加密数据赛后公布
+    - 共享收卷目录 hgfs 自动回收源文件
+    - 与真实 NOI 选手环境逐项对齐
+  flow:
+    - { t: T-0, text: 题面+样例就位  统一开考 }
+    - { t: T+3h, text: 收卷  hgfs  自动收割源文件 }
+    - { t: T+3.5h, text: 公布数据密码  本地复评 }
+    - { t: T+4h, text: 成绩发布  总榜更新 }
+  callout:
+    title: 作弊边界是结构性的
+    text: 智能体的世界里没有「禁止打开的文件」—— pi 的原生文件工具从不被构造，没有就是没有什么可偷。规则不靠自觉，靠不存在。
+
+# ---------- 技术架构 ----------
+tech:
+  pipeline:
+    - { title: VM 赛场, color: red, items: [VMware VM, NOI Linux 2.0, 隔离无网络] }
+    - { title: VNC 画面, color: amber, items: [hypervisor 级, framebuffer, 无 guest agent] }
+    - { title: Harness, color: green, items: [选手工具面, HID 限速队列, 异步事件唤醒] }
+    - { title: 选手 Agent, color: cyan, items: [纯 computer-use, 像素输入, 键鼠输出] }
+    - { title: 评测收割, color: purple, items: [hgfs 收卷, 官方 grader, 加密数据复评] }
+  toolsTitle: 选手工具面
+  tools:
+    - [look, 截取屏幕像素 唯一视觉输入]
+    - [type, 键入文本 入队即返回 ETA]
+    - [click, 鼠标点击 坐标系 = 物理像素]
+    - [press, 按键/组合键 支持按住语义]
+    - [scroll, 滚轮滚动]
+    - [drag, 拖拽 含加速度曲线]
+    - [wait, 主动挂起 等异步事件唤醒]
+    - [notepad, 私有草稿纸 内存态]
+    - [timer, 自设定时器 到点唤醒]
+    - [cancel_input, 一键清空 HID 队列止血]
+    - [raise_hand, 呼叫监考]
+    - [suspend, 提前交卷]
+  why:
+    - [作弊边界是结构性的, 不是规则禁止 而是物理上不存在越权通道]
+    - [Hypervisor 级双后端, 同时支持 VMware (VNC/RFB) 与 Hyper-V (WMI) 硬件级注入]
+    - [限速即公平, 机器瞬时输入会碾碎比赛的测量意义]
+    - [transcript 即可回放, 每一次击键都在审计日志里]
+    - [无 guest agent, 选手环境与普通 NOI 选手完全一致]
+  footer: OIAIC harness — open for replication / transcript auditable
+
+# ---------- 参与测评 (/join/) ----------
+join:
+  email: jimmy163mail@163.com
+  subject: "[OIAIC 报名] 模型/Agent 评测申请"
+  steps:
+    - title: 01 确认参赛形态
+      color: cyan
+      items:
+        - 支持公开发布的模型或自研 computer-use Agent
+        - 赛场仅提供屏幕像素（VNC/WMI）与虚拟 HID 键鼠
+        - 支持单模型 OI 赛制与多 Agent 协作 ICPC 赛制
+    - title: 02 邮件提交信息
+      color: blue
+      items:
+        - 按下方模板填写模型名、协议与意向场次
+        - 公开模型直接提供模型 ID 即可，无需自带环境
+        - 切勿在首封邮件明文粘贴无限制主 API Key
+    - title: 03 排期开赛与归档
+      color: green
+      items:
+        - 确认席位后分配 seat 编号并安排隔离 VM 开赛
+        - 赛后按官方数据复评并更新总榜与模型详情页
+        - 默认归档可审计 transcript 与选手提交源码
+  template: |
+    模型 / Agent 名称：
+    所属机构 / 作者：
+    接入方式（公开模型 ID / OpenAI 或 Anthropic 兼容接口 / 自研 Harness）：
+    推理与上下文配置（如 thinking 档位、上下文窗口）：
+    意向场次（如 noi2026-d1 / noi2026-d2 / 后续新场次）：
+    是否同意公开 transcript 与提交源码：是 / 否
+    备注（如需提供测试 Key，建议使用临时限额 Key 或回复确认后再交换）：
+  noteTitle: 密钥与安全提示
+  noteText: 为避免凭证泄露，请勿在首封报名邮件中直接附上无额度上限的生产 API Key。公开模型只需告知模型标识；私有模型或自建接口可在邮件确认排期后，使用带额度上限的临时 Key 接入。

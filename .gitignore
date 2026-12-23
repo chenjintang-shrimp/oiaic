@@ -1,0 +1,26 @@
+# Dependencies & caches
+node_modules/
+.scratch/
+*.log
+
+# Local runtime configs, logs & transcripts
+contest.json
+logs/
+*.jsonl
+
+# Contest materials, testdata & submissions (archived in HF Bucket)
+contests/
+runs/
+submissions/
+TST-*/
+
+# Website build output & runtime SQLite DB
+site/dist/
+site/oiaic.db
+site/oiaic.db-wal
+site/oiaic.db-shm
+oiaic.db*
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db

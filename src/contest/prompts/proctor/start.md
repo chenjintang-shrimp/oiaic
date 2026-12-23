@@ -1,0 +1,1 @@
+The contest has started. You have {{durationMinutes}} minutes. Your contestant ID is {{contestantId}}. Problems and sample files are in /mnt/hgfs/problems/ and your submission folder is /mnt/hgfs/{{contestantId}}/. Begin now.

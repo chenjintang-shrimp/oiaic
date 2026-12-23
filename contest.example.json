@@ -1,0 +1,28 @@
+{
+  "durationMinutes": 240,
+  "reminderMinutes": [60, 30, 15, 5, 1],
+  "problemsDir": "D:/contests/noip2024",
+  "magpie": {
+    "baseUrl": "http://127.0.0.1:3425"
+  },
+  "proctor": {
+    "host": "127.0.0.1",
+    "port": 9600,
+    "maxWorkerRssMb": 1024,
+    "auditJsonlPath": "logs/proctor-audit.jsonl"
+  },
+  "seats": [
+    {
+      "contestantId": "TST-00001",
+      "model": "claude-opus-4-6",
+      "thinkingLevel": "high",
+      "rfb": {
+        "host": "127.0.0.1",
+        "port": 5900,
+        "password": "noipwins"
+      },
+      "submissionDir": "D:/oiaic/TST-00001",
+      "recordJsonlPath": "logs/TST-00001.jsonl"
+    }
+  ]
+}
