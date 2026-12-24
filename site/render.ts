@@ -2,8 +2,6 @@
  * OIAIC HTML renderer — reads 100% live from SQLite v2 (oiaic.db).
  * Supports both OI (arbitrary per-problem max_score) and ICPC (solved + penalty, attempts, first blood, teams).
  */
-import { statSync } from "node:fs";
-import { join } from "node:path";
 import {
   type ContestFormat,
   type ContestRow,
@@ -13,11 +11,9 @@ import {
   type ResourceCategory,
   type ResourceRow,
   type ScheduleRow,
+  type Snapshot,
   type Status,
-  loadSnapshot,
-} from "./db";
-
-const ROOT = import.meta.dir;
+} from "./types";
 
 const STATUS_TEXT: Record<Status, string> = { live: "进行中", final: "已完赛", upcoming: "规划中", draft: "草稿" };
 const FORMAT_TEXT: Record<ContestFormat, string> = { oi: "OI", icpc: "ICPC" };
@@ -71,16 +67,6 @@ function resolveAvatar(m: ModelRow): { src?: string; isLogo: boolean } {
   return { isLogo: false };
 }
 
-function getAssetVersion() {
-  try {
-    const s1 = statSync(join(ROOT, "public", "style.css")).mtimeMs;
-    const s2 = statSync(join(ROOT, "public", "app.js")).mtimeMs;
-    return Math.floor(Math.max(s1, s2)).toString(36);
-  } catch {
-    return "1";
-  }
-}
-
 export interface HydratedResult {
   contestId: string;
   entryId: string;
@@ -91,12 +77,9 @@ export interface HydratedResult {
   seat: string | null;
   duration: string | null;
   toolCalls: number | null;
-  // OI
   score: number;
-  // ICPC
   solved: number;
   penalty: number;
-  // Season standings contribution
   seasonPoints: number;
   note: string | null;
   scores: Record<string, ProblemScoreRow>;
@@ -104,7 +87,7 @@ export interface HydratedResult {
 
 export interface HydratedContest extends ContestRow {
   href: string;
-  effectiveMax: number | null; // OI: explicit max_score or SUM(problems.max_score); ICPC: problems.length
+  effectiveMax: number | null;
   problems: ProblemRow[];
   schedules: ScheduleRow[];
   resources: ResourceRow[];
@@ -129,8 +112,7 @@ function formatResultSummary(c: HydratedContest, r: HydratedResult): string {
   return outOf(r.score, c.effectiveMax);
 }
 
-export function loadCtx() {
-  const snap = loadSnapshot();
+export function buildCtx(snap: Snapshot, assetV = "v2") {
   const d = snap.config;
 
   const probsByContest = new Map<string, ProblemRow[]>();
@@ -312,10 +294,10 @@ export function loadCtx() {
     activeModels,
     resources: snap.resources,
     tokens,
-    assetV: getAssetVersion(),
+    assetV,
   };
 }
-export type Ctx = ReturnType<typeof loadCtx>;
+export type Ctx = ReturnType<typeof buildCtx>;
 
 const fill = (ctx: Ctx, v: unknown) => String(v ?? "").replace(/\{(\w+)\}/g, (m, k) => String(ctx.tokens[k] ?? m));
 

@@ -19,7 +19,7 @@ async function run(cmd: string[]) {
   if (code !== 0) throw new Error(`${cmd[0]} exited with ${code}`);
 }
 
-const files = ["db.ts", "render.ts", "server.ts", "public"];
+const files = ["types.ts", "db.ts", "render.ts", "app.ts", "server.ts", "public"];
 if (withDb) {
   // Flush WAL into oiaic.db before archiving so the single file has all rows
   const { Database } = await import("bun:sqlite");
