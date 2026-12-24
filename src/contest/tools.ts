@@ -21,6 +21,9 @@ import type { DisplayHidClient } from "../display-hid.js";
 import type { HarnessObserver } from "../events.js";
 import { formatEta, type HidEnqueueResult, type HidQueue } from "../hid-queue.js";
 import type { ContestNotepad } from "./notepad.js";
+import type { ContestReference } from "./reference.js";
+import type { HidLeaseManager } from "./hid-lease.js";
+import type { TeamIrcHub } from "./team-irc.js";
 import { formatAsyncEvents, type AsyncEventHub } from "./async-events.js";
 import { loadPrompt } from "./prompt.js";
 
@@ -576,6 +579,16 @@ export function createSuspendTool(
   };
 }
 
+export interface IcpcToolsExtension {
+  contestantId?: string;
+  teamId?: string;
+  reference?: ContestReference;
+  hidLease?: HidLeaseManager;
+  irc?: TeamIrcHub;
+  /** Pre-contest web search hook (available only during the `prep` phase). */
+  webSearch?: (query: string) => Promise<string>;
+}
+
 export interface ContestToolsDeps {
   rfb: DisplayHidClient;
   hidQueue: HidQueue;
@@ -583,6 +596,8 @@ export interface ContestToolsDeps {
   events: AsyncEventHub;
   observe?: HarnessObserver;
   onSuspend?: (note?: string) => void;
+  /** Optional ICPC-mode extension hooks (omitted in OI mode). */
+  icpc?: IcpcToolsExtension;
 }
 
 export function createContestTools(deps: ContestToolsDeps): AgentTool<any>[] {

@@ -13,6 +13,7 @@ import type { ThinkingLevel } from "@earendil-works/pi-ai";
 import type { InputLimits } from "../input.js";
 import type { HarnessEvent } from "../events.js";
 import type { SeatTransportConfig } from "../hypervisor/types.js";
+import type { AgentBenchmarkProfile } from "../contest/icpc-profile.js";
 import type { MagpieWireApi } from "./magpie.js";
 
 export type SeatLifecycleState =
@@ -56,6 +57,10 @@ export type WorkerDriverConfig =
 
 export interface WorkerInitConfig {
   contestantId: string;
+  /** Optional team identifier for ICPC team mode (multiple seats sharing one VM). */
+  teamId?: string;
+  /** Optional Artificial Analysis benchmark profile injected pre-contest in ICPC mode. */
+  aaProfile?: AgentBenchmarkProfile;
   durationMinutes: number;
   rfb: {
     host: string;

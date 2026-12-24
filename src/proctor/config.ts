@@ -8,13 +8,18 @@
 import { readFileSync } from "node:fs";
 import type { ThinkingLevel } from "@earendil-works/pi-ai";
 import type { InputLimits } from "../input.js";
-import type { ProctorConfig, SeatConfig, SeatVmBinding } from "./proctor.js";
+import type { ProctorConfig, SeatConfig, SeatVmBinding, ContestFormat } from "./proctor.js";
+import type { AgentBenchmarkProfile } from "../contest/icpc-profile.js";
 import type { ProctorServerOptions } from "./server.js";
 import type { MagpieWireApi } from "./magpie.js";
 import { resolveMagpieOrigin } from "./magpie.js";
 
 export interface ContestSeatFileConfig {
   contestantId: string;
+  /** Optional team identifier for ICPC mode (multiple seats sharing one VM). */
+  teamId?: string;
+  /** Optional Artificial Analysis benchmark profile injected as a developer message pre-contest. */
+  aaProfile?: AgentBenchmarkProfile;
   /** Model ID served by Magpie (e.g. "claude-opus-4-6", "gemini-2.5-pro", "gpt-5.4"). */
   model: string;
   /** Optional explicit wire API override (auto-inferred from model ID if omitted). */
@@ -42,6 +47,10 @@ export interface ContestSeatFileConfig {
 }
 
 export interface ContestFileConfig {
+  /** Contest format: "oi" (default single-agent) or "icpc" (team mode with prep/IRC/Reference). */
+  format?: ContestFormat;
+  /** Optional pre-contest preparation window in seconds (e.g. 900 = 15 min in ICPC mode). */
+  prepDurationSeconds?: number;
   durationMinutes?: number;
   durationSeconds?: number;
   reminderMinutes?: number[];
@@ -105,6 +114,8 @@ export function parseContestConfig(raw: ContestFileConfig): LoadedContestConfig 
 
     return {
       contestantId: seat.contestantId,
+      ...(seat.teamId?.trim() ? { teamId: seat.teamId.trim() } : {}),
+      ...(seat.aaProfile ? { aaProfile: seat.aaProfile } : {}),
       rfb: {
         host: seat.rfb.host ?? "127.0.0.1",
         port: seat.rfb.port ?? 5900,
@@ -132,6 +143,10 @@ export function parseContestConfig(raw: ContestFileConfig): LoadedContestConfig 
   });
 
   const proctorConfig: ProctorConfig = {
+    ...(raw.format ? { format: raw.format } : {}),
+    ...(raw.prepDurationSeconds !== undefined
+      ? { prepDurationSeconds: raw.prepDurationSeconds }
+      : {}),
     seats,
     durationSeconds,
     ...(reminderSeconds ? { reminderSeconds } : {}),

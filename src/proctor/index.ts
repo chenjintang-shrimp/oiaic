@@ -1,5 +1,6 @@
 export {
   ContestProctor,
+  type ContestFormat,
   type ProctorConfig,
   type ProctorEvent,
   type ProctorObserver,
@@ -13,6 +14,33 @@ export {
   type TranscriptEntry,
   type TranscriptEntryKind,
 } from "./proctor.js";
+export {
+  ContestReference,
+  DEFAULT_REFERENCE_MAX_BYTES,
+  type ReferenceFreezeSnapshot,
+  type ReferenceSearchMatch,
+} from "../contest/reference.js";
+export {
+  HidLeaseManager,
+  type HidLeaseAcquireResult,
+  type HidLeaseContentionEvent,
+  type HidLeaseGuard,
+  type HidLeaseHolder,
+  type HidLeaseManagerOptions,
+} from "../contest/hid-lease.js";
+export {
+  TeamIrcHub,
+  extractIrcMentions,
+  type TeamIrcHubOptions,
+  type TeamIrcListener,
+  type TeamIrcMessage,
+  type TeamIrcMessageKind,
+} from "../contest/team-irc.js";
+export {
+  formatTeamAaDeveloperMessage,
+  type AgentBenchmarkProfile,
+  type TeamMemberProfile,
+} from "../contest/icpc-profile.js";
 export {
   createDefaultHypervisorRegistry,
   createDefaultPowerShellExecutor,

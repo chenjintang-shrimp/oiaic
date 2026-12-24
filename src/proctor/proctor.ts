@@ -27,6 +27,11 @@ import type { HarnessEvent } from "../events.js";
 import type { HypervisorKind, HypervisorRegistry } from "../hypervisor/types.js";
 import { renderPrompt } from "../contest/prompt.js";
 import {
+  formatTeamAaDeveloperMessage,
+  type AgentBenchmarkProfile,
+  type TeamMemberProfile,
+} from "../contest/icpc-profile.js";
+import {
   encodeNdjson,
   readNdjsonStream,
   type MasterCommand,
@@ -36,7 +41,9 @@ import {
   type WorkerMessage,
 } from "./protocol.js";
 
-export type ProctorPhase = "idle" | "preparing" | "running" | "finishing" | "finished";
+export type ContestFormat = "oi" | "icpc";
+
+export type ProctorPhase = "idle" | "preparing" | "prep" | "running" | "finishing" | "finished";
 
 export interface SubmissionFileRecord {
   path: string;
@@ -93,6 +100,10 @@ export interface SeatConfig extends Omit<WorkerInitConfig, "durationMinutes"> {
 }
 
 export interface ProctorConfig {
+  /** Contest format: "oi" (default single-agent) or "icpc" (team mode with prep/IRC/Reference). */
+  format?: ContestFormat;
+  /** Optional pre-contest preparation window in seconds (e.g. 900 = 15 min in ICPC mode). */
+  prepDurationSeconds?: number;
   seats: SeatConfig[];
   /** Authoritative contest duration in seconds (default 240 * 60 = 4 hours). */
   durationSeconds?: number;
@@ -122,6 +133,8 @@ export interface ProctorConfig {
 
 export interface SeatStatus {
   contestantId: string;
+  teamId?: string;
+  aaProfile?: AgentBenchmarkProfile;
   pid?: number;
   state: SeatLifecycleState;
   stateReason?: string;
@@ -145,8 +158,12 @@ export interface SeatStatus {
 }
 
 export interface ProctorStatus {
+  format: ContestFormat;
   phase: ProctorPhase;
   durationMs: number;
+  prepDurationMs?: number;
+  prepStartedAt?: number;
+  prepEndsAt?: number;
   reminderSeconds: number[];
   maxWorkerRssMb: number;
   problemsDir?: string;
@@ -220,6 +237,7 @@ interface PendingScreenshot {
   timer: ReturnType<typeof setTimeout>;
 }
 
+
 interface SeatHandle {
   config: SeatConfig;
   proc?: ReturnType<typeof Bun.spawn>;
@@ -280,6 +298,8 @@ function scanSubmissionFiles(
 }
 
 export class ContestProctor {
+  private format: ContestFormat;
+  private prepDurationMs?: number;
   private durationMs: number;
   private reminderSeconds: number[];
   private readonly workerScript: string;
@@ -294,6 +314,9 @@ export class ContestProctor {
   private hypervisors?: HypervisorRegistry;
 
   private phase: ProctorPhase = "idle";
+  private prepStartedAt?: number;
+  private prepEndsAt?: number;
+  private prepTimer?: ReturnType<typeof setTimeout>;
   private startedAt?: number;
   private endsAt?: number;
   private finishedAt?: number;
@@ -308,6 +331,14 @@ export class ContestProctor {
   private finishing: Promise<SubmissionSnapshot[]> | null = null;
 
   constructor(private readonly config: ProctorConfig) {
+    this.format = config.format ?? "oi";
+    if (config.prepDurationSeconds !== undefined) {
+      if (!Number.isFinite(config.prepDurationSeconds) || config.prepDurationSeconds < 0) {
+        throw new Error("prepDurationSeconds must be non-negative");
+      }
+      this.prepDurationMs =
+        config.prepDurationSeconds > 0 ? Math.round(config.prepDurationSeconds * 1000) : undefined;
+    }
     const durationSec = config.durationSeconds ?? 240 * 60;
     if (!Number.isFinite(durationSec) || durationSec <= 0) {
       throw new Error("durationSeconds must be positive");
@@ -356,6 +387,8 @@ export class ContestProctor {
    * Update contest-level settings before the contest starts (`phase === "idle"`).
    */
   updateConfig(patch: {
+    format?: ContestFormat;
+    prepDurationSeconds?: number;
     durationSeconds?: number;
     reminderSeconds?: number[];
     maxWorkerRssMb?: number;
@@ -363,6 +396,16 @@ export class ContestProctor {
   }): void {
     if (this.phase !== "idle") {
       throw new Error(`cannot modify config during phase "${this.phase}"`);
+    }
+    if (patch.format !== undefined) {
+      this.format = patch.format;
+    }
+    if (patch.prepDurationSeconds !== undefined) {
+      if (!Number.isFinite(patch.prepDurationSeconds) || patch.prepDurationSeconds < 0) {
+        throw new Error("prepDurationSeconds must be non-negative");
+      }
+      this.prepDurationMs =
+        patch.prepDurationSeconds > 0 ? Math.round(patch.prepDurationSeconds * 1000) : undefined;
     }
     if (patch.durationSeconds !== undefined) {
       if (!Number.isFinite(patch.durationSeconds) || patch.durationSeconds <= 0) {
@@ -455,10 +498,23 @@ export class ContestProctor {
    * (`phase === "idle"`), e.g. when applying a full JSON contest config.
    */
   replaceConfig(
-    next: Pick<ProctorConfig, "seats" | "durationSeconds" | "reminderSeconds" | "maxWorkerRssMb" | "problemsDir">,
+    next: Pick<
+      ProctorConfig,
+      "format" | "prepDurationSeconds" | "seats" | "durationSeconds" | "reminderSeconds" | "maxWorkerRssMb" | "problemsDir"
+    >,
   ): void {
     if (this.phase !== "idle") {
       throw new Error(`cannot replace config during phase "${this.phase}"`);
+    }
+    if (next.format !== undefined) {
+      this.format = next.format;
+    }
+    if (next.prepDurationSeconds !== undefined) {
+      if (!Number.isFinite(next.prepDurationSeconds) || next.prepDurationSeconds < 0) {
+        throw new Error("prepDurationSeconds must be non-negative");
+      }
+      this.prepDurationMs =
+        next.prepDurationSeconds > 0 ? Math.round(next.prepDurationSeconds * 1000) : undefined;
     }
     const durationSec = next.durationSeconds ?? this.durationMs / 1000;
     if (!Number.isFinite(durationSec) || durationSec <= 0) {
@@ -1016,6 +1072,84 @@ export class ContestProctor {
     );
   }
 
+  /** Return all registered seats belonging to an ICPC team. */
+  getTeamMembers(teamId: string): TeamMemberProfile[] {
+    const id = teamId.trim();
+    if (!id) return [];
+    const members: TeamMemberProfile[] = [];
+    for (const seat of this.seats.values()) {
+      if (seat.config.teamId !== id) continue;
+      const driver = seat.config.driver;
+      const model =
+        driver.kind === "magpie"
+          ? driver.model
+          : driver.kind === "pi-ai"
+            ? `${driver.provider}/${driver.modelId}`
+            : undefined;
+      members.push({
+        contestantId: seat.config.contestantId,
+        ...(model ? { model } : {}),
+        ...(seat.config.aaProfile ? { aaProfile: seat.config.aaProfile } : {}),
+      });
+    }
+    return members;
+  }
+
+  /**
+   * Build the pre-contest Artificial Analysis `developer` message for a seat
+   * belonging to an ICPC team (returns `undefined` when the seat has no `teamId`).
+   */
+  buildTeamAaDeveloperMessage(contestantId: string): string | undefined {
+    const seat = this.seats.get(contestantId);
+    if (!seat?.config.teamId) return undefined;
+    const members = this.getTeamMembers(seat.config.teamId);
+    return formatTeamAaDeveloperMessage(seat.config.teamId, contestantId, members);
+  }
+
+  /**
+   * Enter the pre-contest `prep` window (ICPC mode: web search enabled,
+   * 128 KiB Reference writable, problems not yet released).
+   */
+  async startPrep(options?: {
+    durationSeconds?: number;
+    autoStartOnEnd?: boolean;
+  }): Promise<{ prepStartedAt: number; prepEndsAt: number }> {
+    if (this.phase === "idle") {
+      await this.prepare();
+    }
+    if (this.phase !== "preparing") {
+      throw new Error(`cannot enter prep from phase "${this.phase}"`);
+    }
+    const durationMs =
+      options?.durationSeconds !== undefined
+        ? Math.round(options.durationSeconds * 1000)
+        : (this.prepDurationMs ?? 15 * 60 * 1000);
+    if (!Number.isFinite(durationMs) || durationMs <= 0) {
+      throw new Error("prep durationSeconds must be positive");
+    }
+    const prepStartedAt = Date.now();
+    const prepEndsAt = prepStartedAt + durationMs;
+    this.prepDurationMs = durationMs;
+    this.prepStartedAt = prepStartedAt;
+    this.prepEndsAt = prepEndsAt;
+    this.phase = "prep";
+    this.emit({
+      type: "proctor.phase",
+      phase: "prep",
+      startedAt: prepStartedAt,
+      endsAt: prepEndsAt,
+      at: prepStartedAt,
+    });
+    if (options?.autoStartOnEnd) {
+      this.prepTimer = setTimeout(() => {
+        if (this.phase === "prep") {
+          void this.start();
+        }
+      }, durationMs);
+    }
+    return { prepStartedAt, prepEndsAt };
+  }
+
   /**
    * Starting gun: record authoritative start/end timestamps, wake all ready
    * contestant subprocesses together, and arm milestone reminders + hard cutoff.
@@ -1024,8 +1158,12 @@ export class ContestProctor {
     if (this.phase === "idle") {
       await this.prepare();
     }
-    if (this.phase !== "preparing") {
+    if (this.phase !== "preparing" && this.phase !== "prep") {
       throw new Error(`cannot start from phase "${this.phase}"`);
+    }
+    if (this.prepTimer) {
+      clearTimeout(this.prepTimer);
+      this.prepTimer = undefined;
     }
 
     const startedAt = Date.now();
@@ -1206,6 +1344,10 @@ export class ContestProctor {
   private clearAllTimers(): void {
     for (const t of this.timers) clearTimeout(t);
     this.timers = [];
+    if (this.prepTimer) {
+      clearTimeout(this.prepTimer);
+      this.prepTimer = undefined;
+    }
     if (this.watchdogTimer) {
       clearInterval(this.watchdogTimer);
       this.watchdogTimer = undefined;
@@ -1343,6 +1485,8 @@ export class ContestProctor {
 
       seatStatuses.push({
         contestantId: seat.config.contestantId,
+        ...(seat.config.teamId ? { teamId: seat.config.teamId } : {}),
+        ...(seat.config.aaProfile ? { aaProfile: seat.config.aaProfile } : {}),
         pid: seat.pid,
         state: seat.state,
         stateReason: seat.stateReason,
@@ -1368,8 +1512,12 @@ export class ContestProctor {
 
     const mem = process.memoryUsage();
     return {
+      format: this.format,
       phase: this.phase,
       durationMs: this.durationMs,
+      ...(this.prepDurationMs !== undefined ? { prepDurationMs: this.prepDurationMs } : {}),
+      ...(this.prepStartedAt !== undefined ? { prepStartedAt: this.prepStartedAt } : {}),
+      ...(this.prepEndsAt !== undefined ? { prepEndsAt: this.prepEndsAt } : {}),
       reminderSeconds: [...this.reminderSeconds],
       maxWorkerRssMb: Math.round(this.maxWorkerRssBytes / (1024 * 1024)),
       ...(this.problemsDir ? { problemsDir: this.problemsDir } : {}),

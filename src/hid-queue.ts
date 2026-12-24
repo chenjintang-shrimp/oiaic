@@ -17,6 +17,7 @@ import type { InputShaper, MouseButton } from "./input.js";
 import { decomposeChar, resolveKeyStroke, XK_SHIFT_L } from "./keysyms.js";
 import { isAbortError } from "./ratelimit.js";
 import type { HarnessObserver } from "./events.js";
+import type { HidLeaseGuard } from "./contest/hid-lease.js";
 
 export interface HidQueueSnapshot {
   /** Number of pending actions (including the one currently executing). */
@@ -58,6 +59,8 @@ export interface HidQueueOptions {
   onDrain?: (summary: HidDrainSummary) => void;
   /** Called if a queued item fails unexpectedly (e.g. socket closed). */
   onError?: (error: Error, summary: string) => void;
+  /** Optional cooperative HID lease guard (used in ICPC shared-VM mode). */
+  leaseGuard?: HidLeaseGuard;
 }
 
 type QueueAction =
@@ -161,6 +164,7 @@ export class HidQueue {
   private observe?: HarnessObserver;
   private onDrain?: (summary: HidDrainSummary) => void;
   private onError?: (error: Error, summary: string) => void;
+  private leaseGuard?: HidLeaseGuard;
 
   constructor(
     private readonly rfb: DisplayHidClient,
@@ -170,6 +174,12 @@ export class HidQueue {
     this.observe = options.observe;
     this.onDrain = options.onDrain;
     this.onError = options.onError;
+    this.leaseGuard = options.leaseGuard;
+  }
+
+  /** Attach or replace the cooperative HID lease guard (ICPC shared-VM mode). */
+  setLeaseGuard(guard: HidLeaseGuard | undefined): void {
+    this.leaseGuard = guard;
   }
 
   /** Attach or replace the drain callback (useful during runtime wiring). */
@@ -286,6 +296,7 @@ export class HidQueue {
    * any held modifier keys or mouse buttons. Never fires `onDrain`.
    */
   cancel(): HidCancelResult {
+    this.leaseGuard?.assertCanMutate("cancel_input");
     const hadPendingWork = this.active !== null || this.queue.length > 0;
     let cancelledActions = this.queue.length;
     let cancelledKeys = 0;
@@ -413,8 +424,9 @@ export class HidQueue {
     });
   }
 
-  /** Dispose cancels any in-flight HID work cleanly. */
+  /** Dispose cancels any in-flight HID work cleanly (bypasses lease guard). */
   dispose(): void {
+    this.leaseGuard = undefined;
     if (!this.isIdle) this.cancel();
   }
 
@@ -425,6 +437,7 @@ export class HidQueue {
   }
 
   private push(action: QueueAction): HidEnqueueResult {
+    this.leaseGuard?.assertCanMutate(action.summary);
     if (this.batchStartMs === 0) {
       this.batchStartMs = performance.now();
     }

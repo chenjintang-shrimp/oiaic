@@ -97,6 +97,35 @@ export interface ContestSuspendEvent {
   at: number;
 }
 
+export interface ContestReferenceEvent {
+  type: "contest.reference";
+  action: "read" | "write" | "append" | "replace" | "clear" | "search" | "freeze";
+  bytes: number;
+  frozen: boolean;
+  sha256?: string;
+  at: number;
+}
+
+export interface HidLeaseEvent {
+  type: "hid.lease";
+  action: "acquire" | "release" | "contested" | "force_release";
+  holderId: string;
+  requesterId?: string;
+  reason?: string;
+  at: number;
+}
+
+export interface TeamIrcEvent {
+  type: "team.irc";
+  teamId: string;
+  seq: number;
+  from: string;
+  text: string;
+  mentions: string[];
+  kind: "chat" | "hid_request" | "system";
+  at: number;
+}
+
 export interface AgentToolStartEvent {
   type: "agent.tool.start";
   toolCallId: string;
@@ -163,6 +192,9 @@ export type HarnessEvent =
   | ContestBroadcastEvent
   | ContestRaiseHandEvent
   | ContestSuspendEvent
+  | ContestReferenceEvent
+  | HidLeaseEvent
+  | TeamIrcEvent
   | AgentToolStartEvent
   | AgentToolEndEvent
   | AgentTextEvent

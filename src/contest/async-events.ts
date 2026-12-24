@@ -40,6 +40,22 @@ export type ContestAsyncEvent =
       from: string;
       message: string;
       sentAt: number;
+    }
+  | {
+      kind: "irc";
+      teamId: string;
+      seq: number;
+      from: string;
+      text: string;
+      mentions: string[];
+      messageKind: "chat" | "hid_request" | "system";
+      sentAt: number;
+    }
+  | {
+      kind: "phase";
+      phase: string;
+      message?: string;
+      at: number;
     };
 
 export interface TimerInfo {
@@ -284,6 +300,14 @@ export function formatAsyncEvent(event: ContestAsyncEvent): string {
         from: event.from,
         message: event.message,
       });
+    case "irc": {
+      const tag = event.messageKind === "hid_request" ? "IRC/HID" : "IRC";
+      return `[${tag} #${event.teamId} #${event.seq} from ${event.from}] ${event.text}`;
+    }
+    case "phase":
+      return event.message
+        ? `[phase -> ${event.phase}] ${event.message}`
+        : `[phase -> ${event.phase}]`;
   }
 }
 
