@@ -22,6 +22,10 @@ site/oiaic.db-wal
 site/oiaic.db-shm
 oiaic.db*
 
+# .NET build artifacts (harnesses/)
+bin/
+obj/
+
 # OS / editor artifacts
 .DS_Store
 Thumbs.db
