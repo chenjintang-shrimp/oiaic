@@ -1,5 +1,6 @@
 export {
   ContestProctor,
+  TINADEC_HARNESS_CLIENT_NAME,
   type ContestFormat,
   type ProctorConfig,
   type ProctorEvent,
@@ -88,6 +89,10 @@ export {
   type ProctorServer,
   type ProctorServerOptions,
 } from "./server.js";
+export {
+  handleMcpSeatRequest,
+  MCP_PROTOCOL_VERSION,
+} from "./mcp.js";
 export {
   buildMagpieDriver,
   DEFAULT_MAGPIE_ORIGIN,

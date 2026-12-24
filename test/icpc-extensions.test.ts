@@ -152,6 +152,7 @@ describe("ICPC extension points", () => {
         {
           contestantId: "team1-a",
           teamId: "TEAM-01",
+          driver: "remote",
           model: "claude-opus-4-6",
           aaProfile: {
             model: "Claude Opus 4.6",
@@ -169,6 +170,7 @@ describe("ICPC extension points", () => {
         {
           contestantId: "team1-b",
           teamId: "TEAM-01",
+          driver: "remote",
           model: "gemini-3-pro",
           aaProfile: {
             model: "Gemini 3 Pro",

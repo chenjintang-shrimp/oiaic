@@ -26,6 +26,7 @@ import {
   type ContestSeatFileConfig,
 } from "./config.js";
 import { OBS_OVERLAY_HTML } from "./obs-overlay.js";
+import { handleMcpSeatRequest } from "./mcp.js";
 import {
   inferMagpieWireApi,
   probeMagpie,
@@ -1036,6 +1037,17 @@ function render(status) {
         '</div>'
       : '';
 
+    const mcpHtml = s.remote
+      ? '<div style="font-size:11px;font-family:ui-monospace,monospace;background:#10131a;border:1px solid #2b3448;border-radius:6px;padding:6px 8px;word-break:break-all">' +
+          '<span style="color:#93c5fd;font-weight:700">MCP</span> ' +
+          esc(location.origin + s.remote.mcpPath) +
+          (s.remote.clientLock ? ' <span style="color:#fcd34d">[LOCK: ' + esc(s.remote.clientLock) + ']</span>' : '') +
+          (s.remote.revoked ? ' <span style="color:#fca5a5">[REVOKED]</span>' : ' <span style="color:#34d399">[ACTIVE]</span>') +
+          '<br/><span style="color:var(--muted)">Bearer: ' + esc(s.remote.token) + '</span>' +
+          (s.remote.harnessSecret ? '<br/><span style="color:var(--muted)">Secret: ' + esc(s.remote.harnessSecret) + '</span>' : '') +
+        '</div>'
+      : '';
+
     return '<div class="seat ' + (s.attention ? 'attention' : '') + '">' +
       '<div class="row">' +
         '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
@@ -1045,6 +1057,7 @@ function render(status) {
         '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="pill ' + stateCls + '">' + esc(s.state) + '</span> ' + badge + '</div>' +
       '</div>' +
       handHtml +
+      mcpHtml +
       '<div class="meta">' +
         '<div>PID: ' + esc(s.pid ?? '未启动') + ' · VNC ' + esc((s.rfb?.host || '') + ':' + (s.rfb?.port || '')) + '</div>' +
         '<div>RSS / Heap: ' + fmtMb(m.rssBytes) + ' / ' + fmtMb(m.heapUsedBytes) + '</div>' +
@@ -1089,14 +1102,27 @@ function buildExportedConfig(
 ): ContestFileConfig {
   const status = proctor.getStatus();
   const seats: ContestSeatFileConfig[] = proctor.listSeatConfigs().map((s) => {
+    const isRemote = s.driver.kind === "remote";
     const model =
       s.driver.kind === "magpie"
         ? s.driver.model
-        : s.driver.kind === "pi-ai"
-          ? `${s.driver.provider}/${s.driver.modelId}`
-          : "auto/claude-sonnet-5-5";
+        : s.driver.kind === "remote"
+          ? s.driver.label || "remote/mcp"
+          : s.driver.kind === "pi-ai"
+            ? `${s.driver.provider}/${s.driver.modelId}`
+            : "auto/claude-sonnet-5-5";
     return {
       contestantId: s.contestantId,
+      ...(isRemote ? { driver: "remote" as const } : {}),
+      ...(isRemote && s.driver.kind === "remote" && s.driver.token
+        ? { remoteToken: s.driver.token }
+        : {}),
+      ...(isRemote && s.driver.kind === "remote" && s.driver.clientLock
+        ? { clientLock: s.driver.clientLock }
+        : {}),
+      ...(isRemote && s.driver.kind === "remote" && s.driver.harnessSecret
+        ? { harnessSecret: s.driver.harnessSecret }
+        : {}),
       model,
       ...(s.driver.kind === "magpie" && s.driver.api ? { api: s.driver.api } : {}),
       ...(s.thinkingLevel ? { thinkingLevel: s.thinkingLevel } : {}),
@@ -1161,6 +1187,17 @@ export function startProctorServer(
         return new Response(OBS_OVERLAY_HTML, {
           headers: { "content-type": "text/html; charset=utf-8" },
         });
+      }
+      const mcpMatch = /^\/mcp\/seats\/([^/]+)(\/trace|\/challenge)?$/.exec(path);
+      if (mcpMatch) {
+        const contestantId = decodeURIComponent(mcpMatch[1]);
+        const subPath =
+          mcpMatch[2] === "/trace"
+            ? "trace"
+            : mcpMatch[2] === "/challenge"
+              ? "challenge"
+              : "rpc";
+        return await handleMcpSeatRequest(req, proctor, contestantId, subPath);
       }
       if (req.method === "GET" && path === "/status") {
         return json(proctor.getStatus());
@@ -1359,6 +1396,10 @@ export function startProctorServer(
         try {
           const body = (await req.json()) as {
             contestantId?: string;
+            driver?: "magpie" | "remote";
+            remoteToken?: string;
+            clientLock?: "tinadec-core";
+            harnessSecret?: string;
             model?: string;
             api?: MagpieWireApi;
             thinkingLevel?: ThinkingLevel;
@@ -1368,7 +1409,8 @@ export function startProctorServer(
           if (!body.contestantId?.trim()) {
             return json({ ok: false, error: "contestantId is required" }, 400);
           }
-          if (!body.model?.trim()) {
+          const isRemote = body.driver === "remote";
+          if (!isRemote && !body.model?.trim()) {
             return json({ ok: false, error: "model is required" }, 400);
           }
           const existing = proctor.getSeatConfig(body.contestantId.trim());
@@ -1388,13 +1430,21 @@ export function startProctorServer(
             },
             submissionDir:
               body.submissionDir !== undefined ? body.submissionDir : existing?.submissionDir,
-            driver: {
-              kind: "magpie",
-              model: body.model.trim(),
-              baseUrl: magpieOrigin,
-              ...(options.magpieApiKey ? { apiKey: options.magpieApiKey } : {}),
-              ...(body.api ? { api: body.api } : {}),
-            },
+            driver: isRemote
+              ? {
+                  kind: "remote",
+                  ...(body.remoteToken?.trim() ? { token: body.remoteToken.trim() } : {}),
+                  ...(body.clientLock ? { clientLock: body.clientLock } : {}),
+                  ...(body.harnessSecret?.trim() ? { harnessSecret: body.harnessSecret.trim() } : {}),
+                  ...(body.model?.trim() ? { label: body.model.trim() } : {}),
+                }
+              : {
+                  kind: "magpie",
+                  model: body.model!.trim(),
+                  baseUrl: magpieOrigin,
+                  ...(options.magpieApiKey ? { apiKey: options.magpieApiKey } : {}),
+                  ...(body.api ? { api: body.api } : {}),
+                },
           };
           proctor.upsertSeat(seatConfig);
           return json({ ok: true, status: proctor.getStatus() });

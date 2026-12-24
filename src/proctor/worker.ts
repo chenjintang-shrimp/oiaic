@@ -30,6 +30,10 @@ import { InputShaper } from "../input.js";
 import { HarnessBus } from "../events.js";
 import { recordJsonl } from "../spectate.js";
 import { createContestAgent, type ContestAgent } from "../contest/runtime.js";
+import {
+  createRemoteContestSession,
+  type RemoteContestSession,
+} from "../contest/remote-session.js";
 import { estimateContextTokens } from "../contest/compaction.js";
 import { formatAsyncEvents } from "../contest/async-events.js";
 import { renderPrompt } from "../contest/prompt.js";
@@ -82,6 +86,10 @@ async function resolveDriver(
     return await mod.createDriver(driver.options);
   }
 
+  if (driver.kind === "remote") {
+    throw new Error("remote driver does not use an in-worker LLM");
+  }
+
   const models = createModels();
   models.setProvider(anthropicProvider());
   models.setProvider(openaiProvider());
@@ -105,7 +113,8 @@ async function resolveDriver(
 interface WorkerRuntime {
   config: WorkerInitConfig;
   rfb: DisplayHidClient;
-  contest: ContestAgent;
+  contest?: ContestAgent;
+  remote?: RemoteContestSession;
   bus: HarnessBus;
   stopRecording?: () => void;
   metricsTimer?: ReturnType<typeof setInterval>;
@@ -123,11 +132,16 @@ let runtime: WorkerRuntime | null = null;
 
 function collectMetrics(rt: WorkerRuntime): SeatMetrics {
   const mem = process.memoryUsage();
-  const q = rt.contest.hidQueue.status();
-  const contextTokens = estimateContextTokens(rt.contest.agent.state.messages);
-  const contextWindow = rt.contest.compactor.resolveContextWindow(
-    rt.contest.agent.state.model,
-  );
+  const hidQueue = rt.contest?.hidQueue ?? rt.remote!.hidQueue;
+  const events = rt.contest?.events ?? rt.remote!.events;
+  const notepad = rt.contest?.notepad ?? rt.remote!.notepad;
+  const q = hidQueue.status();
+  const contextTokens = rt.contest
+    ? estimateContextTokens(rt.contest.agent.state.messages)
+    : 0;
+  const contextWindow = rt.contest
+    ? rt.contest.compactor.resolveContextWindow(rt.contest.agent.state.model)
+    : 0;
   return {
     rssBytes: mem.rss,
     heapUsedBytes: mem.heapUsed,
@@ -136,10 +150,10 @@ function collectMetrics(rt: WorkerRuntime): SeatMetrics {
     hidRemainingKeys: q.remainingKeys,
     hidRemainingActions: q.remainingActions,
     hidEstimatedRemainingMs: q.estimatedRemainingMs,
-    activeTimers: rt.contest.events.activeTimerCount,
-    notepadChars: rt.contest.notepad.length,
+    activeTimers: events.activeTimerCount,
+    notepadChars: notepad.length,
     toolCalls: rt.toolCalls,
-    compactions: rt.contest.compactor.compactionsRun,
+    compactions: rt.contest?.compactor.compactionsRun ?? 0,
     contextTokens,
     contextWindow,
     contextRatio: contextWindow > 0 ? contextTokens / contextWindow : 0,
@@ -160,7 +174,8 @@ function sendMetrics(rt: WorkerRuntime): void {
 }
 
 function runPromptLoop(rt: WorkerRuntime, initialMessage: string): void {
-  if (rt.stopped || rt.activePrompt) return;
+  if (rt.stopped || rt.activePrompt || !rt.contest) return;
+  const contest = rt.contest;
 
   send({
     type: "state",
@@ -175,14 +190,14 @@ function runPromptLoop(rt: WorkerRuntime, initialMessage: string): void {
       while (nextMessage !== null && !rt.stopped) {
         const msg = nextMessage;
         nextMessage = null;
-        await rt.contest.agent.prompt(msg);
-        await rt.contest.agent.waitForIdle();
+        await contest.agent.prompt(msg);
+        await contest.agent.waitForIdle();
 
         if (rt.stopped || rt.suspended) break;
         // If a broadcast or timer arrived right as the turn ended, consume
         // and continue immediately without flashing a spurious idle state.
-        if (rt.contest.events.hasPending()) {
-          const drained = rt.contest.events.drainPending();
+        if (contest.events.hasPending()) {
+          const drained = contest.events.drainPending();
           nextMessage = renderPrompt("async-events.md", {
             events: formatAsyncEvents(drained),
           });
@@ -269,7 +284,8 @@ async function connectDisplayWithRetry(
 
 async function handleInit(config: WorkerInitConfig): Promise<void> {
   if (runtime) throw new Error("worker already initialized");
-  const { model, streamFn } = await resolveDriver(config.driver);
+  const isRemote = config.driver.kind === "remote";
+  const resolved = isRemote ? null : await resolveDriver(config.driver);
   const rfb = await connectDisplayWithRetry(config, config.vm ? 75_000 : 10_000);
 
   const bus = new HarnessBus();
@@ -297,41 +313,62 @@ async function handleInit(config: WorkerInitConfig): Promise<void> {
   const input = new InputShaper(rfb, config.inputLimits, (event) => bus.emit(event));
   let rtRef: WorkerRuntime | null = null;
 
-  const contest = createContestAgent({
-    rfb,
-    input,
-    model,
-    streamFn,
-    contestantId: config.contestantId,
-    durationMinutes: config.durationMinutes,
-    thinkingLevel: config.thinkingLevel,
-    systemPrompt: config.systemPrompt,
-    notepadMaxChars: config.notepadMaxChars,
-    compaction: config.compaction,
-    bus,
-    onAsyncEvent: () => {
-      // If the contestant went idle early and a timer or broadcast fires later,
-      // wake the agent automatically so it receives the event. Suspended seats
-      // stay suspended until contest cutoff.
-      if (!rtRef || rtRef.stopped || rtRef.suspended || rtRef.activePrompt) return;
-      const drained = rtRef.contest.events.drainPending();
-      if (drained.length === 0) return;
-      const wakeup = renderPrompt("async-events.md", {
-        events: formatAsyncEvents(drained),
-      });
-      runPromptLoop(rtRef, wakeup);
-    },
-    onSuspend: (note) => {
-      if (!rtRef || rtRef.stopped) return;
-      rtRef.suspended = true;
-      rtRef.suspendNote = note;
-    },
-  });
+  let contest: ContestAgent | undefined;
+  let remote: RemoteContestSession | undefined;
+
+  if (isRemote) {
+    remote = createRemoteContestSession({
+      rfb,
+      input,
+      contestantId: config.contestantId,
+      notepadMaxChars: config.notepadMaxChars,
+      bus,
+      onSuspend: (note) => {
+        if (!rtRef || rtRef.stopped) return;
+        rtRef.suspended = true;
+        rtRef.suspendNote = note;
+      },
+    });
+  } else {
+    contest = createContestAgent({
+      rfb,
+      input,
+      model: resolved!.model,
+      streamFn: resolved!.streamFn,
+      contestantId: config.contestantId,
+      durationMinutes: config.durationMinutes,
+      thinkingLevel: config.thinkingLevel,
+      systemPrompt: config.systemPrompt,
+      notepadMaxChars: config.notepadMaxChars,
+      compaction: config.compaction,
+      bus,
+      onAsyncEvent: () => {
+        // If the contestant went idle early and a timer or broadcast fires later,
+        // wake the agent automatically so it receives the event. Suspended seats
+        // stay suspended until contest cutoff.
+        if (!rtRef || rtRef.stopped || rtRef.suspended || rtRef.activePrompt || !rtRef.contest) {
+          return;
+        }
+        const drained = rtRef.contest.events.drainPending();
+        if (drained.length === 0) return;
+        const wakeup = renderPrompt("async-events.md", {
+          events: formatAsyncEvents(drained),
+        });
+        runPromptLoop(rtRef, wakeup);
+      },
+      onSuspend: (note) => {
+        if (!rtRef || rtRef.stopped) return;
+        rtRef.suspended = true;
+        rtRef.suspendNote = note;
+      },
+    });
+  }
 
   const rt: WorkerRuntime = {
     config,
     rfb,
     contest,
+    remote,
     bus,
     stopRecording,
     activePrompt: null,
@@ -345,21 +382,23 @@ async function handleInit(config: WorkerInitConfig): Promise<void> {
   rtRef = rt;
   runtime = rt;
 
-  contest.agent.subscribe((ev) => {
-    if (ev.type === "tool_execution_start") {
-      rt.toolCalls += 1;
-    } else if (ev.type === "tool_execution_end" && ev.toolName === "suspend") {
-      // Stop the agent loop immediately after suspend returns so no extra LLM turn fires.
-      rt.contest.agent.abort();
-    } else if (ev.type === "message_end" && ev.message.role === "assistant") {
-      const usage = ev.message.usage;
-      if (usage) {
-        rt.totalInputTokens += (usage.input ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0);
-        rt.totalOutputTokens += usage.output ?? 0;
-        rt.totalCost += usage.cost?.total ?? 0;
+  if (contest) {
+    contest.agent.subscribe((ev) => {
+      if (ev.type === "tool_execution_start") {
+        rt.toolCalls += 1;
+      } else if (ev.type === "tool_execution_end" && ev.toolName === "suspend") {
+        // Stop the agent loop immediately after suspend returns so no extra LLM turn fires.
+        contest!.agent.abort();
+      } else if (ev.type === "message_end" && ev.message.role === "assistant") {
+        const usage = ev.message.usage;
+        if (usage) {
+          rt.totalInputTokens += (usage.input ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0);
+          rt.totalOutputTokens += usage.output ?? 0;
+          rt.totalCost += usage.cost?.total ?? 0;
+        }
       }
-    }
-  });
+    });
+  }
 
   const intervalMs = Math.max(250, config.metricsIntervalMs ?? 5000);
   rt.metricsTimer = setInterval(() => sendMetrics(rt), intervalMs);
@@ -390,9 +429,11 @@ async function handleStop(reason: string): Promise<void> {
   }
 
   // Physical cutoff first: stop keyboard/mouse immediately and release held keys.
-  rt.contest.hidQueue.cancel();
-  rt.contest.agent.abort();
-  rt.contest.dispose();
+  const hidQueue = rt.contest?.hidQueue ?? rt.remote?.hidQueue;
+  hidQueue?.cancel();
+  rt.contest?.agent.abort();
+  rt.contest?.dispose();
+  rt.remote?.dispose();
   rt.stopRecording?.();
   rt.rfb.stop();
 
@@ -415,7 +456,23 @@ async function handleCommand(cmd: MasterCommand): Promise<void> {
       break;
     case "start": {
       if (!runtime) throw new Error("start received before init");
-      runPromptLoop(runtime, cmd.prompt);
+      if (runtime.remote) {
+        runtime.remote.events.emit({
+          kind: "broadcast",
+          from: "contest",
+          message: cmd.prompt,
+          sentAt: cmd.startedAt,
+        });
+        send({
+          type: "state",
+          contestantId: runtime.config.contestantId,
+          state: "running",
+          at: Date.now(),
+        });
+        sendMetrics(runtime);
+      } else {
+        runPromptLoop(runtime, cmd.prompt);
+      }
       break;
     }
     case "broadcast": {
@@ -434,15 +491,92 @@ async function handleCommand(cmd: MasterCommand): Promise<void> {
       });
       // Emit through AsyncEventHub:
       // - if inside `wait`, wakes immediately
-      // - if busy, queues for next turn
-      // - if idle, onAsyncEvent above drains and wakes runPromptLoop
-      runtime.contest.events.emit(ev);
+      // - if busy (or remote MCP seat), queues for next tool reply / turn
+      // - if idle in built-in mode, onAsyncEvent drains and wakes runPromptLoop
+      const events = runtime.contest?.events ?? runtime.remote?.events;
+      events?.emit(ev);
       break;
     }
     case "cancel_input": {
       if (!runtime || runtime.stopped) return;
-      runtime.contest.hidQueue.cancel();
+      const hidQueue = runtime.contest?.hidQueue ?? runtime.remote?.hidQueue;
+      hidQueue?.cancel();
       sendMetrics(runtime);
+      break;
+    }
+    case "list_tools": {
+      if (!runtime || runtime.stopped || !runtime.remote) {
+        send({
+          type: "tools",
+          contestantId: runtime?.config.contestantId ?? "unknown",
+          requestId: cmd.requestId,
+          tools: [],
+          at: Date.now(),
+        });
+        return;
+      }
+      send({
+        type: "tools",
+        contestantId: runtime.config.contestantId,
+        requestId: cmd.requestId,
+        tools: runtime.remote.toolDefinitions,
+        at: Date.now(),
+      });
+      break;
+    }
+    case "call_tool": {
+      if (!runtime || runtime.stopped || !runtime.remote) {
+        send({
+          type: "tool_result",
+          contestantId: runtime?.config.contestantId ?? "unknown",
+          requestId: cmd.requestId,
+          content: [],
+          isError: true,
+          error: "remote session not active",
+          at: Date.now(),
+        });
+        return;
+      }
+      if (runtime.suspended) {
+        send({
+          type: "tool_result",
+          contestantId: runtime.config.contestantId,
+          requestId: cmd.requestId,
+          content: [{ type: "text", text: "contest session is suspended" }],
+          isError: true,
+          at: Date.now(),
+        });
+        return;
+      }
+      runtime.toolCalls += 1;
+      const res = await runtime.remote.callTool(cmd.name, cmd.args);
+      send({
+        type: "tool_result",
+        contestantId: runtime.config.contestantId,
+        requestId: cmd.requestId,
+        content: res.content,
+        ...(res.isError ? { isError: true } : {}),
+        at: Date.now(),
+      });
+      if (runtime.suspended && !runtime.stopped) {
+        send({
+          type: "state",
+          contestantId: runtime.config.contestantId,
+          state: "suspended",
+          reason: runtime.suspendNote ?? "early_submit",
+          at: Date.now(),
+        });
+      }
+      sendMetrics(runtime);
+      break;
+    }
+    case "trace": {
+      if (!runtime || runtime.stopped || !runtime.remote) return;
+      runtime.remote.emitTrace({
+        thinking: cmd.thinking,
+        text: cmd.text,
+        at: cmd.at,
+      });
       break;
     }
     case "screenshot": {

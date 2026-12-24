@@ -12,7 +12,7 @@
  *   still running), the proctor does not nag them; instead it flags the seat
  *   with `[值得注意]` on the monitoring surface until activity resumes.
  */
-import { createHash } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import {
   appendFileSync,
   existsSync,
@@ -35,6 +35,8 @@ import {
   encodeNdjson,
   readNdjsonStream,
   type MasterCommand,
+  type McpToolContent,
+  type McpToolDefinition,
   type SeatLifecycleState,
   type SeatMetrics,
   type WorkerInitConfig,
@@ -144,6 +146,14 @@ export interface SeatStatus {
   rfb: { host: string; port: number };
   submissionDir?: string;
   vm?: SeatVmBinding;
+  remote?: {
+    mcpPath: string;
+    token: string;
+    revoked: boolean;
+    clientLock?: "tinadec-core";
+    harnessSecret?: string;
+    allowedClientName?: string;
+  };
   screenWidth?: number;
   screenHeight?: number;
   attention: boolean;
@@ -237,6 +247,17 @@ interface PendingScreenshot {
   timer: ReturnType<typeof setTimeout>;
 }
 
+interface PendingToolList {
+  resolve: (tools: McpToolDefinition[]) => void;
+  reject: (err: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
+
+interface PendingToolCall {
+  resolve: (result: { content: McpToolContent[]; isError?: boolean }) => void;
+  reject: (err: Error) => void;
+  timer: ReturnType<typeof setTimeout>;
+}
 
 interface SeatHandle {
   config: SeatConfig;
@@ -256,7 +277,46 @@ interface SeatHandle {
   attentionReasons: string[];
   readyResolver?: { resolve: () => void; reject: (err: Error) => void };
   pendingScreenshots: Map<string, PendingScreenshot>;
+  pendingToolLists: Map<string, PendingToolList>;
+  pendingToolCalls: Map<string, PendingToolCall>;
+  remoteToken?: string;
+  remoteTokenRevoked?: boolean;
+  harnessSecret?: string;
+  pendingChallenges: Map<string, number>;
+  verifiedMcpSessions: Set<string>;
   stopping: boolean;
+}
+
+export const TINADEC_HARNESS_CLIENT_NAME = "oiaic-tinadec-core-harness";
+const CHALLENGE_TTL_MS = 60_000;
+const ATTESTATION_SKEW_MS = 60_000;
+
+function safeEqualUtf8(expected: string, provided: string): boolean {
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const providedBuf = Buffer.from(provided, "utf8");
+  if (expectedBuf.length !== providedBuf.length) return false;
+  return timingSafeEqual(expectedBuf, providedBuf);
+}
+
+function initRemoteFields(seat: SeatConfig): Pick<
+  SeatHandle,
+  "remoteToken" | "remoteTokenRevoked" | "harnessSecret" | "pendingChallenges" | "verifiedMcpSessions"
+> {
+  if (seat.driver.kind !== "remote") {
+    return {
+      pendingChallenges: new Map(),
+      verifiedMcpSessions: new Set(),
+    };
+  }
+  return {
+    remoteToken: seat.driver.token?.trim() || randomBytes(24).toString("hex"),
+    remoteTokenRevoked: false,
+    ...(seat.driver.clientLock === "tinadec-core"
+      ? { harnessSecret: seat.driver.harnessSecret?.trim() || randomBytes(24).toString("hex") }
+      : {}),
+    pendingChallenges: new Map(),
+    verifiedMcpSessions: new Set(),
+  };
 }
 
 const DEFAULT_WORKER_SCRIPT = fileURLToPath(new URL("./worker.ts", import.meta.url));
@@ -328,6 +388,7 @@ export class ContestProctor {
   private timers: ReturnType<typeof setTimeout>[] = [];
   private watchdogTimer?: ReturnType<typeof setInterval>;
   private screenshotSeq = 1;
+  private rpcSeq = 1;
   private finishing: Promise<SubmissionSnapshot[]> | null = null;
 
   constructor(private readonly config: ProctorConfig) {
@@ -378,6 +439,9 @@ export class ContestProctor {
         transcriptSeq: 0,
         attentionReasons: [],
         pendingScreenshots: new Map(),
+        pendingToolLists: new Map(),
+        pendingToolCalls: new Map(),
+        ...initRemoteFields(seat),
         stopping: false,
       });
     }
@@ -446,6 +510,20 @@ export class ContestProctor {
     const existing = this.seats.get(seatConfig.contestantId);
     if (existing) {
       existing.config = seatConfig;
+      if (seatConfig.driver.kind === "remote") {
+        const nextRemote = initRemoteFields(seatConfig);
+        existing.remoteToken = nextRemote.remoteToken ?? existing.remoteToken;
+        existing.remoteTokenRevoked = false;
+        existing.harnessSecret = nextRemote.harnessSecret;
+        existing.pendingChallenges.clear();
+        existing.verifiedMcpSessions.clear();
+      } else {
+        existing.remoteToken = undefined;
+        existing.remoteTokenRevoked = undefined;
+        existing.harnessSecret = undefined;
+        existing.pendingChallenges.clear();
+        existing.verifiedMcpSessions.clear();
+      }
       this.emitSeatState(existing);
       return;
     }
@@ -460,6 +538,9 @@ export class ContestProctor {
       transcriptSeq: 0,
       attentionReasons: [],
       pendingScreenshots: new Map(),
+      pendingToolLists: new Map(),
+      pendingToolCalls: new Map(),
+      ...initRemoteFields(seatConfig),
       stopping: false,
     };
     this.seats.set(seatConfig.contestantId, handle);
@@ -556,6 +637,9 @@ export class ContestProctor {
         transcriptSeq: 0,
         attentionReasons: [],
         pendingScreenshots: new Map(),
+        pendingToolLists: new Map(),
+        pendingToolCalls: new Map(),
+        ...initRemoteFields(seat),
         stopping: false,
       });
     }
@@ -1030,6 +1114,31 @@ export class ContestProctor {
         break;
       }
 
+      case "tools": {
+        const pending = seat.pendingToolLists.get(msg.requestId);
+        if (!pending) break;
+        seat.pendingToolLists.delete(msg.requestId);
+        clearTimeout(pending.timer);
+        pending.resolve(msg.tools);
+        break;
+      }
+
+      case "tool_result": {
+        const pending = seat.pendingToolCalls.get(msg.requestId);
+        if (!pending) break;
+        seat.pendingToolCalls.delete(msg.requestId);
+        clearTimeout(pending.timer);
+        if (msg.error && msg.content.length === 0) {
+          pending.reject(new Error(msg.error));
+        } else {
+          pending.resolve({
+            content: msg.content,
+            ...(msg.isError ? { isError: true } : {}),
+          });
+        }
+        break;
+      }
+
       case "stopped":
         if (seat.state !== "aborted" && seat.state !== "error") {
           seat.state = "finished";
@@ -1048,11 +1157,21 @@ export class ContestProctor {
   }
 
   private handleWorkerExit(seat: SeatHandle, code: number): void {
-    // Reject any outstanding screenshot requests immediately.
+    // Reject any outstanding screenshot and remote RPC requests immediately.
     for (const [reqId, pending] of seat.pendingScreenshots) {
       clearTimeout(pending.timer);
       pending.reject(new Error(`seat ${seat.config.contestantId} exited (code ${code})`));
       seat.pendingScreenshots.delete(reqId);
+    }
+    for (const [reqId, pending] of seat.pendingToolLists) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error(`seat ${seat.config.contestantId} exited (code ${code})`));
+      seat.pendingToolLists.delete(reqId);
+    }
+    for (const [reqId, pending] of seat.pendingToolCalls) {
+      clearTimeout(pending.timer);
+      pending.reject(new Error(`seat ${seat.config.contestantId} exited (code ${code})`));
+      seat.pendingToolCalls.delete(reqId);
     }
 
     if (seat.stopping || this.phase === "finishing" || this.phase === "finished") {
@@ -1083,9 +1202,11 @@ export class ContestProctor {
       const model =
         driver.kind === "magpie"
           ? driver.model
-          : driver.kind === "pi-ai"
-            ? `${driver.provider}/${driver.modelId}`
-            : undefined;
+          : driver.kind === "remote"
+            ? driver.label
+            : driver.kind === "pi-ai"
+              ? `${driver.provider}/${driver.modelId}`
+              : undefined;
       members.push({
         contestantId: seat.config.contestantId,
         ...(model ? { model } : {}),
@@ -1303,11 +1424,188 @@ export class ContestProctor {
   async abortSeat(contestantId: string, reason = "proctor_abort"): Promise<void> {
     const seat = this.seats.get(contestantId);
     if (!seat) throw new Error(`unknown contestantId: ${contestantId}`);
+    if (seat.remoteToken) seat.remoteTokenRevoked = true;
+    seat.pendingChallenges.clear();
+    seat.verifiedMcpSessions.clear();
     seat.stopping = true;
     seat.state = "aborted";
     seat.stateReason = reason;
+    this.sendToSeat(seat, { type: "cancel_input" });
     this.emitSeatState(seat);
     await this.stopWorkerProcess(seat, reason);
+  }
+
+  /** Constant-time verification for remote MCP seat bearer tokens. */
+  verifyRemoteToken(contestantId: string, provided: string): boolean {
+    const seat = this.seats.get(contestantId);
+    if (!seat || seat.config.driver.kind !== "remote") return false;
+    if (!seat.remoteToken || seat.remoteTokenRevoked) return false;
+    return safeEqualUtf8(seat.remoteToken, provided);
+  }
+
+  /** Issue a single-use nonce for HMAC client attestation (e.g. tinadec-core lock). */
+  issueMcpChallenge(contestantId: string): {
+    nonce: string;
+    expiresAt: number;
+    clientLock?: "tinadec-core";
+    requiredClientName?: string;
+  } {
+    const seat = this.seats.get(contestantId);
+    if (!seat || seat.config.driver.kind !== "remote") {
+      throw new Error(`seat ${contestantId} is not a remote MCP seat`);
+    }
+    const now = Date.now();
+    for (const [k, exp] of seat.pendingChallenges) {
+      if (exp <= now) seat.pendingChallenges.delete(k);
+    }
+    const nonce = randomBytes(16).toString("hex");
+    const expiresAt = now + CHALLENGE_TTL_MS;
+    seat.pendingChallenges.set(nonce, expiresAt);
+    const lock = seat.config.driver.clientLock;
+    return {
+      nonce,
+      expiresAt,
+      ...(lock ? { clientLock: lock, requiredClientName: TINADEC_HARNESS_CLIENT_NAME } : {}),
+    };
+  }
+
+  /**
+   * Verify MCP `initialize` client identity + HMAC challenge-response proof
+   * when `clientLock` is enabled. Always returns a fresh `sessionId` on success.
+   */
+  verifyMcpInitialize(
+    contestantId: string,
+    clientName: string | undefined,
+    protocolVersion: string,
+    attestation?: { nonce?: unknown; timestamp?: unknown; signature?: unknown },
+  ): { ok: true; sessionId: string } | { ok: false; error: string } {
+    const seat = this.seats.get(contestantId);
+    if (!seat || seat.config.driver.kind !== "remote") {
+      return { ok: false, error: `seat ${contestantId} is not a remote MCP seat` };
+    }
+    if (seat.config.driver.clientLock === "tinadec-core") {
+      if (clientName !== TINADEC_HARNESS_CLIENT_NAME) {
+        return {
+          ok: false,
+          error: `forbidden client "${clientName ?? "(missing)"}"; only ${TINADEC_HARNESS_CLIENT_NAME} is allowed`,
+        };
+      }
+      const nonce = typeof attestation?.nonce === "string" ? attestation.nonce : "";
+      const tsRaw = attestation?.timestamp;
+      const timestamp = typeof tsRaw === "number" ? tsRaw : Number(tsRaw);
+      const signature = typeof attestation?.signature === "string" ? attestation.signature : "";
+      if (!nonce || !Number.isFinite(timestamp) || !signature) {
+        return { ok: false, error: "missing client attestation (nonce, timestamp, signature)" };
+      }
+      const expiresAt = seat.pendingChallenges.get(nonce);
+      if (expiresAt === undefined) {
+        return { ok: false, error: "unknown or already-used challenge nonce" };
+      }
+      seat.pendingChallenges.delete(nonce);
+      const now = Date.now();
+      if (expiresAt <= now || Math.abs(now - timestamp) > ATTESTATION_SKEW_MS) {
+        return { ok: false, error: "challenge nonce or attestation timestamp expired" };
+      }
+      const secret = seat.harnessSecret ?? "";
+      const payload = `${contestantId}\n${TINADEC_HARNESS_CLIENT_NAME}\n${nonce}\n${Math.trunc(timestamp)}\n${protocolVersion}`;
+      const expectedSig = createHmac("sha256", secret).update(payload, "utf8").digest("hex");
+      if (!safeEqualUtf8(expectedSig, signature.toLowerCase())) {
+        return { ok: false, error: "invalid client attestation signature" };
+      }
+    }
+    const sessionId = randomBytes(18).toString("hex");
+    seat.verifiedMcpSessions.add(sessionId);
+    return { ok: true, sessionId };
+  }
+
+  /** Verify `Mcp-Session-Id` for locked seats (always passes for unlocked generic seats). */
+  verifyMcpSession(contestantId: string, sessionId: string | null): boolean {
+    const seat = this.seats.get(contestantId);
+    if (!seat || seat.config.driver.kind !== "remote") return false;
+    if (!seat.config.driver.clientLock) return true;
+    if (!sessionId) return false;
+    return seat.verifiedMcpSessions.has(sessionId);
+  }
+
+  /** Fetch the seat's MCP tool catalog from its worker subprocess. */
+  async listSeatTools(
+    contestantId: string,
+    timeoutMs = 5000,
+  ): Promise<McpToolDefinition[]> {
+    const seat = this.seats.get(contestantId);
+    if (!seat) throw new Error(`unknown contestantId: ${contestantId}`);
+    if (seat.config.driver.kind !== "remote") {
+      throw new Error(`seat ${contestantId} is not a remote MCP seat`);
+    }
+    if (!seat.proc || seat.stopping) {
+      throw new Error(`seat ${contestantId} is not prepared or already stopped`);
+    }
+    const requestId = `tools-${this.rpcSeq++}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        seat.pendingToolLists.delete(requestId);
+        reject(new Error(`tools/list timed out for ${contestantId}`));
+      }, timeoutMs);
+      seat.pendingToolLists.set(requestId, { resolve, reject, timer });
+      this.sendToSeat(seat, { type: "list_tools", requestId });
+    });
+  }
+
+  /** Execute one contest tool call on behalf of an authenticated remote MCP seat. */
+  async callSeatTool(
+    contestantId: string,
+    name: string,
+    args: Record<string, unknown>,
+    timeoutMs = 310_000,
+  ): Promise<{ content: McpToolContent[]; isError?: boolean }> {
+    const seat = this.seats.get(contestantId);
+    if (!seat) throw new Error(`unknown contestantId: ${contestantId}`);
+    if (seat.config.driver.kind !== "remote") {
+      throw new Error(`seat ${contestantId} is not a remote MCP seat`);
+    }
+    if (this.phase !== "running") {
+      throw new Error(`contest is not running (phase: ${this.phase})`);
+    }
+    if (!seat.proc || seat.stopping) {
+      throw new Error(`seat ${contestantId} is not running`);
+    }
+    if (seat.state === "suspended") {
+      throw new Error(`seat ${contestantId} is suspended`);
+    }
+    seat.lastActivityAt = Date.now();
+    seat.lastHeartbeatAt = seat.lastActivityAt;
+    const requestId = `call-${this.rpcSeq++}`;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        seat.pendingToolCalls.delete(requestId);
+        reject(new Error(`tool call ${name} timed out for ${contestantId}`));
+      }, timeoutMs);
+      seat.pendingToolCalls.set(requestId, { resolve, reject, timer });
+      this.sendToSeat(seat, { type: "call_tool", requestId, name, args });
+    });
+  }
+
+  /** Optional live thinking/text trace reported by an external MCP runner. */
+  pushSeatTrace(
+    contestantId: string,
+    trace: { thinking?: string; text?: string },
+  ): void {
+    const seat = this.seats.get(contestantId);
+    if (!seat) throw new Error(`unknown contestantId: ${contestantId}`);
+    if (seat.config.driver.kind !== "remote") {
+      throw new Error(`seat ${contestantId} is not a remote MCP seat`);
+    }
+    if (!seat.proc || seat.stopping) {
+      throw new Error(`seat ${contestantId} is not running`);
+    }
+    seat.lastActivityAt = Date.now();
+    seat.lastHeartbeatAt = seat.lastActivityAt;
+    this.sendToSeat(seat, {
+      type: "trace",
+      ...(trace.thinking ? { thinking: trace.thinking } : {}),
+      ...(trace.text ? { text: trace.text } : {}),
+      at: Date.now(),
+    });
   }
 
   /** Acknowledge/dismiss a seat's pending `raise_hand` flag without sending a reply. */
@@ -1394,6 +1692,18 @@ export class ContestProctor {
         at: Date.now(),
       });
 
+      // Immediate cutoff before waiting for graceful exit: revoke all remote
+      // MCP tokens and blast cancel_input to every live seat so no queued key
+      // or trailing `cp` can execute past 00:00:00.
+      for (const seat of this.seats.values()) {
+        if (seat.remoteToken) seat.remoteTokenRevoked = true;
+        seat.pendingChallenges.clear();
+        seat.verifiedMcpSessions.clear();
+        if (seat.proc && !seat.stopping) {
+          this.sendToSeat(seat, { type: "cancel_input" });
+        }
+      }
+
       await Promise.all(
         [...this.seats.values()].map((seat) => this.stopWorkerProcess(seat, reason)),
       );
@@ -1479,9 +1789,11 @@ export class ContestProctor {
       const modelName =
         driver.kind === "magpie"
           ? driver.model
-          : driver.kind === "pi-ai"
-            ? `${driver.provider}/${driver.modelId}`
-            : `module:${driver.modulePath.split(/[\\/]/).pop()}`;
+          : driver.kind === "remote"
+            ? driver.label || "remote/mcp"
+            : driver.kind === "pi-ai"
+              ? `${driver.provider}/${driver.modelId}`
+              : `module:${driver.modulePath.split(/[\\/]/).pop()}`;
 
       seatStatuses.push({
         contestantId: seat.config.contestantId,
@@ -1496,6 +1808,20 @@ export class ContestProctor {
         rfb: { host: seat.config.rfb.host, port: seat.config.rfb.port },
         submissionDir: seat.config.submissionDir,
         ...(seat.config.vm ? { vm: seat.config.vm } : {}),
+        ...(driver.kind === "remote" && seat.remoteToken
+          ? {
+              remote: {
+                mcpPath: `/mcp/seats/${encodeURIComponent(seat.config.contestantId)}`,
+                token: seat.remoteToken,
+                revoked: seat.remoteTokenRevoked === true,
+                ...(driver.clientLock ? { clientLock: driver.clientLock } : {}),
+                ...(seat.harnessSecret ? { harnessSecret: seat.harnessSecret } : {}),
+                ...(driver.clientLock === "tinadec-core"
+                  ? { allowedClientName: TINADEC_HARNESS_CLIENT_NAME }
+                  : {}),
+              },
+            }
+          : {}),
         screenWidth: seat.screenWidth,
         screenHeight: seat.screenHeight,
         attention,

@@ -47,6 +47,25 @@ export type WorkerDriverConfig =
     }
   | {
       /**
+       * Inverted Tool Gateway (standard MCP Streamable HTTP): external runner
+       * performs inference on its own hardware/keys and invokes contest tools.
+       */
+      kind: "remote";
+      /** Optional pre-shared bearer token (auto-generated when omitted). */
+      token?: string;
+      /** Optional display label shown in the dashboard/OBS overlay. */
+      label?: string;
+      /**
+       * Optional strict client allowlist. Setting `"tinadec-core"` rejects any
+       * MCP client other than the official `oiaic-tinadec-core-harness` after
+       * challenge-response HMAC attestation.
+       */
+      clientLock?: "tinadec-core";
+      /** Shared HMAC secret for `clientLock` attestation (auto-generated when omitted). */
+      harnessSecret?: string;
+    }
+  | {
+      /**
        * Dynamic ESM/TS module exporting `createDriver(options)` returning
        * `{ model, streamFn }`. Used for custom providers and subprocess E2E tests.
        */
@@ -54,6 +73,16 @@ export type WorkerDriverConfig =
       modulePath: string;
       options?: Record<string, unknown>;
     };
+
+export interface McpToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+}
+
+export type McpToolContent =
+  | { type: "text"; text: string }
+  | { type: "image"; data: string; mimeType: string };
 
 export interface WorkerInitConfig {
   contestantId: string;
@@ -120,6 +149,9 @@ export type MasterCommand =
   | { type: "broadcast"; from: string; message: string; sentAt: number }
   | { type: "cancel_input" }
   | { type: "screenshot"; requestId: string }
+  | { type: "list_tools"; requestId: string }
+  | { type: "call_tool"; requestId: string; name: string; args: Record<string, unknown> }
+  | { type: "trace"; thinking?: string; text?: string; at: number }
   | { type: "stop"; reason: string };
 
 export type WorkerMessage =
@@ -156,6 +188,22 @@ export type WorkerMessage =
       pngBase64?: string;
       width?: number;
       height?: number;
+      error?: string;
+      at: number;
+    }
+  | {
+      type: "tools";
+      contestantId: string;
+      requestId: string;
+      tools: McpToolDefinition[];
+      at: number;
+    }
+  | {
+      type: "tool_result";
+      contestantId: string;
+      requestId: string;
+      content: McpToolContent[];
+      isError?: boolean;
       error?: string;
       at: number;
     }

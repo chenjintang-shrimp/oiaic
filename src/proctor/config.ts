@@ -20,8 +20,16 @@ export interface ContestSeatFileConfig {
   teamId?: string;
   /** Optional Artificial Analysis benchmark profile injected as a developer message pre-contest. */
   aaProfile?: AgentBenchmarkProfile;
-  /** Model ID served by Magpie (e.g. "claude-opus-4-6", "gemini-2.5-pro", "gpt-5.4"). */
-  model: string;
+  /** Seat execution backend: "magpie" (default, managed LLM) or "remote" (MCP tool gateway). */
+  driver?: "magpie" | "remote";
+  /** Optional pre-shared bearer token for `driver: "remote"` seats (auto-generated if omitted). */
+  remoteToken?: string;
+  /** Optional strict client lock (e.g. "tinadec-core" rejects all other MCP clients). */
+  clientLock?: "tinadec-core";
+  /** Optional shared HMAC secret for `clientLock` attestation (auto-generated if omitted). */
+  harnessSecret?: string;
+  /** Model ID served by Magpie (required for magpie seats; optional label for remote seats). */
+  model?: string;
   /** Optional explicit wire API override (auto-inferred from model ID if omitted). */
   api?: MagpieWireApi;
   /** Optional per-seat Magpie origin override. */
@@ -101,7 +109,8 @@ export function parseContestConfig(raw: ContestFileConfig): LoadedContestConfig 
     if (!seat.contestantId?.trim()) {
       throw new Error(`seats[${idx}].contestantId is required`);
     }
-    if (!seat.model?.trim()) {
+    const isRemote = seat.driver === "remote";
+    if (!isRemote && !seat.model?.trim()) {
       throw new Error(`seats[${idx}].model is required`);
     }
     if (!seat.rfb || typeof seat.rfb.password !== "string") {
@@ -110,7 +119,9 @@ export function parseContestConfig(raw: ContestFileConfig): LoadedContestConfig 
     const baseUrl = seat.magpieUrl ? resolveMagpieOrigin(seat.magpieUrl) : defaultOrigin;
     const apiKey = seat.magpieApiKey ?? defaultApiKey;
 
-    seatModels.push({ contestantId: seat.contestantId, model: seat.model, baseUrl });
+    if (!isRemote && seat.model) {
+      seatModels.push({ contestantId: seat.contestantId, model: seat.model, baseUrl });
+    }
 
     return {
       contestantId: seat.contestantId,
@@ -121,16 +132,24 @@ export function parseContestConfig(raw: ContestFileConfig): LoadedContestConfig 
         port: seat.rfb.port ?? 5900,
         password: seat.rfb.password,
       },
-      driver: {
-        kind: "magpie",
-        model: seat.model,
-        baseUrl,
-        ...(apiKey ? { apiKey } : {}),
-        ...(seat.api ? { api: seat.api } : {}),
-        ...(seat.contextWindow ? { contextWindow: seat.contextWindow } : {}),
-        ...(seat.maxTokens ? { maxTokens: seat.maxTokens } : {}),
-        ...(seat.reasoning !== undefined ? { reasoning: seat.reasoning } : {}),
-      },
+      driver: isRemote
+        ? {
+            kind: "remote",
+            ...(seat.remoteToken?.trim() ? { token: seat.remoteToken.trim() } : {}),
+            ...(seat.clientLock ? { clientLock: seat.clientLock } : {}),
+            ...(seat.harnessSecret?.trim() ? { harnessSecret: seat.harnessSecret.trim() } : {}),
+            ...(seat.model?.trim() ? { label: seat.model.trim() } : {}),
+          }
+        : {
+            kind: "magpie",
+            model: seat.model!,
+            baseUrl,
+            ...(apiKey ? { apiKey } : {}),
+            ...(seat.api ? { api: seat.api } : {}),
+            ...(seat.contextWindow ? { contextWindow: seat.contextWindow } : {}),
+            ...(seat.maxTokens ? { maxTokens: seat.maxTokens } : {}),
+            ...(seat.reasoning !== undefined ? { reasoning: seat.reasoning } : {}),
+          },
       thinkingLevel: seat.thinkingLevel ?? "high",
       submissionDir: seat.submissionDir,
       ...(seat.vm ? { vm: seat.vm } : {}),
