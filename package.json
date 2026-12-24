@@ -16,7 +16,10 @@
     "site:build": "bun site/build.ts",
     "site:dev": "bun site/server.ts",
     "site:seed": "bun site/db.ts --reset",
-    "site:deploy": "bun site/deploy.ts"
+    "site:deploy": "bun site/deploy.ts",
+    "site:cf:export": "bun site/export-sql.ts",
+    "site:cf:dev": "cd site && bunx wrangler pages dev public",
+    "site:cf:deploy": "cd site && bunx wrangler pages deploy public --project-name=oiaic"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "1.10.0",

@@ -1,0 +1,15 @@
+# Cloudflare Pages + D1 configuration for OIAIC
+# Run from d:\oiaic\site:
+#   1. npx wrangler login
+#   2. npx wrangler d1 create oiaic          -> copy database_id below
+#   3. npx wrangler d1 execute oiaic --remote --file=seed.sql
+#   4. npx wrangler pages deploy public --project-name=oiaic
+
+name = "oiaic"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "oiaic"
+database_id = "6ac6e4cd-e88f-4a86-a11d-13d16fb6be3b"
