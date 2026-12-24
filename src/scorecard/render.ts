@@ -109,6 +109,44 @@ export async function renderHtmlToPng(options: {
   const chrome = findChromeBinary();
   const fileUrl = `file:///${htmlFile.replace(/\\/g, "/")}`;
 
+  // Auto-measure exact DOM height of #scorecard-root when height is not explicitly specified
+  let targetHeight = options.height;
+  if (!targetHeight) {
+    try {
+      const measureProc = Bun.spawn(
+        [
+          chrome,
+          "--headless=new",
+          "--disable-gpu",
+          "--no-first-run",
+          "--disable-extensions",
+          `--user-data-dir=${profileDir}`,
+          `--window-size=${width},2400`,
+          "--virtual-time-budget=2000",
+          "--dump-dom",
+          fileUrl,
+        ],
+        { stdout: "pipe", stderr: "ignore" },
+      );
+      const mTimer = setTimeout(() => {
+        try {
+          measureProc.kill();
+        } catch {
+          // ignore
+        }
+      }, 15_000);
+      const [domOut] = await Promise.all([new Response(measureProc.stdout).text(), measureProc.exited]);
+      clearTimeout(mTimer);
+      const m = domOut.match(/data-scorecard-height="(\d+)"/);
+      if (m) {
+        targetHeight = Math.max(240, Number(m[1]));
+      }
+    } catch {
+      // Fall back to estimated height
+    }
+  }
+  const finalHeight = targetHeight ?? 900;
+
   try {
     const proc = Bun.spawn(
       [
@@ -121,7 +159,7 @@ export async function renderHtmlToPng(options: {
         "--force-prefers-reduced-motion",
         `--user-data-dir=${profileDir}`,
         `--force-device-scale-factor=${scale}`,
-        `--window-size=${width},${height}`,
+        `--window-size=${width},${finalHeight}`,
         "--virtual-time-budget=3000",
         `--screenshot=${outPng}`,
         fileUrl,
@@ -156,8 +194,9 @@ export async function generateSeatScorecard(options: {
   height?: number;
   scale?: number;
   alsoWriteHtml?: boolean;
+  detailed?: boolean;
 }): Promise<{ outPath: string; htmlPath?: string }> {
-  const html = renderSeatScorecardHtml(options.result);
+  const html = renderSeatScorecardHtml(options.result, { detailed: options.detailed });
   const out = resolve(options.outPath);
   mkdirSync(dirname(out), { recursive: true });
 
@@ -171,7 +210,7 @@ export async function generateSeatScorecard(options: {
     html,
     outPngPath: out,
     width: options.width ?? 1440,
-    height: options.height ?? estimateSeatHeight(options.result),
+    height: options.height,
     scale: options.scale ?? 2,
     keepHtmlPath: htmlPath,
   });
@@ -200,7 +239,7 @@ export async function generateContestBoard(options: {
     html,
     outPngPath: out,
     width: options.width ?? 1440,
-    height: options.height ?? estimateBoardHeight(options.board),
+    height: options.height,
     scale: options.scale ?? 2,
     keepHtmlPath: htmlPath,
   });

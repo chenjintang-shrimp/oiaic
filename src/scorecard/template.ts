@@ -15,6 +15,42 @@ import type {
 } from "../judge/types.js";
 import { getBrandFaviconDataUri, resolveModelAvatarDataUri } from "./avatars.js";
 
+export interface SeatScorecardOptions {
+  /** Force full test-point timing tiles even when there are 7+ problems. */
+  detailed?: boolean;
+}
+
+/**
+ * Partition `n` problems into balanced rows so no row ever has an orphan gap.
+ * Examples: 4 -> [2,2], 5 -> [3,2], 6 -> [3,3], 7 -> [4,3], 8 -> [4,4],
+ *           9 -> [3,3,3], 10 -> [5,5], 11 -> [4,4,3], 12 -> [4,4,4], 13 -> [5,4,4].
+ */
+export function partitionProblemRows<T>(items: T[]): T[][] {
+  const n = items.length;
+  if (n <= 0) return [];
+  if (n <= 3) return [items];
+  if (n === 4) return [items.slice(0, 2), items.slice(2, 4)];
+  if (n === 5) return [items.slice(0, 3), items.slice(3, 5)];
+  if (n === 6) return [items.slice(0, 3), items.slice(3, 6)];
+  if (n === 7) return [items.slice(0, 4), items.slice(4, 7)];
+  if (n === 8) return [items.slice(0, 4), items.slice(4, 8)];
+  if (n === 9) return [items.slice(0, 3), items.slice(3, 6), items.slice(6, 9)];
+  if (n === 10) return [items.slice(0, 5), items.slice(5, 10)];
+
+  const maxCols = n <= 12 ? 4 : 5;
+  const rowCount = Math.ceil(n / maxCols);
+  const base = Math.floor(n / rowCount);
+  const extra = n % rowCount;
+  const rows: T[][] = [];
+  let offset = 0;
+  for (let r = 0; r < rowCount; r++) {
+    const len = base + (r < extra ? 1 : 0);
+    rows.push(items.slice(offset, offset + len));
+    offset += len;
+  }
+  return rows;
+}
+
 export interface ContestBoardEntry {
   rank: number;
   model: string;
@@ -205,11 +241,9 @@ html, body {
 .kpi-val small { font-size: 12px; color: var(--muted); margin-left: 5px; font-weight: 400; }
 .kpi-sub { font-size: 11px; font-weight: 300; color: var(--muted); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* Problem Cards */
-.prob-grid { display: grid; gap: 14px; }
-.prob-grid.cols-1 { grid-template-columns: 1fr; }
-.prob-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
-.prob-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+/* Problem Cards (row-partitioned so 5/7/10/11/13 problems never leave orphan holes) */
+.prob-rows { display: flex; flex-direction: column; gap: 14px; }
+.prob-row { display: grid; gap: 14px; }
 
 .prob-card {
   background: #ffffff;
@@ -219,15 +253,22 @@ html, body {
   display: flex;
   flex-direction: column;
 }
+.prob-card.compact { padding: 15px 16px; }
 .prob-card.full { background: #f8fcf9; }
 .prob-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .prob-k { font-size: 11px; font-weight: 300; color: var(--muted); letter-spacing: 0.4px; }
-.prob-name { font-family: var(--mono); font-size: 19px; font-weight: 400; margin-top: 5px; }
-.prob-score-row { display: flex; align-items: baseline; justify-content: space-between; margin-top: 10px; }
+.prob-name { font-family: var(--mono); font-size: 19px; font-weight: 400; margin-top: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prob-card.compact .prob-name { font-size: 16px; margin-top: 4px; }
+.prob-score-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 10px; }
+.prob-card.compact .prob-score-row { margin-top: 8px; }
 .prob-score { font-size: 40px; font-weight: 300; line-height: 1; }
+.prob-card.compact .prob-score { font-size: 30px; }
 .prob-score small { font-size: 17px; color: var(--muted); }
-.prob-summary { font-size: 12px; font-weight: 300; color: var(--muted); }
+.prob-card.compact .prob-score small { font-size: 14px; }
+.prob-summary { font-size: 12px; font-weight: 300; color: var(--muted); white-space: nowrap; }
+.prob-card.compact .prob-summary { font-size: 11px; }
 .prob-bar { height: 4px; background: #e2e5ea; margin: 12px 0 14px; display: flex; overflow: hidden; border-radius: 1px; }
+.prob-card.compact .prob-bar { margin: 9px 0 11px; }
 .prob-bar .seg-ac { background: var(--accent-strong); }
 .prob-bar .seg-pc { background: #38bdf8; }
 .prob-bar .seg-tle { background: #e5a93c; }
@@ -246,6 +287,18 @@ html, body {
 .case-top { display: flex; justify-content: space-between; align-items: center; font-size: 10.5px; font-weight: 600; }
 .case-time { font-size: 9.5px; opacity: 0.82; }
 
+/* Compact micro-matrix for 7+ problem scorecards */
+.case-micro-grid { display: grid; gap: 4px; }
+.case-micro {
+  border-radius: 2px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
 /* Test case rows (interactive / few points) */
 .case-rows { display: flex; flex-direction: column; gap: 7px; }
 .case-row {
@@ -255,8 +308,11 @@ html, body {
   flex-direction: column;
   gap: 3px;
 }
-.case-row-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; }
+.prob-card.compact .case-row { padding: 6px 9px; }
+.case-row-top { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; gap: 8px; }
+.prob-card.compact .case-row-top { font-size: 11px; }
 .case-row-sub { font-size: 11px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prob-card.compact .case-row-sub { font-size: 10px; }
 
 /* Verdict soft Fluent colors */
 .v-ac { background: var(--tile-green); color: #1f5c2a; }
@@ -314,7 +370,7 @@ html, body {
   justify-content: space-between;
 }
 
-/* Contest Board Rows (matches site /rankings/) */
+/* Contest Board Rows (matches site /rankings/ and .contest-block for 6+ problems) */
 .board-list { display: flex; flex-direction: column; gap: 10px; }
 .rank-row { display: grid; grid-template-columns: 88px 1fr; gap: 8px; }
 .rank-badge {
@@ -330,7 +386,20 @@ html, body {
   box-shadow: var(--shadow);
   padding: 16px 24px;
   display: grid;
-  grid-template-columns: minmax(260px, 1.2fr) minmax(300px, 2fr) 170px;
+  grid-template-columns: minmax(250px, 1.15fr) minmax(320px, 2.2fr) 165px;
+  align-items: center;
+  gap: 18px;
+}
+.rank-row.stacked .rank-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 16px 22px;
+}
+.rb-top {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
   gap: 20px;
 }
@@ -338,17 +407,19 @@ html, body {
 .rb-model img { width: 22px; height: 22px; object-fit: contain; }
 .rb-meta { font-size: 12px; font-weight: 300; color: var(--muted); margin-top: 5px; }
 .rb-probs { display: flex; gap: 8px; }
+.rb-probs-grid { display: grid; gap: 8px; }
 .rb-prob {
   flex: 1;
+  min-width: 0;
   background: var(--panel);
   border-radius: 3px;
   padding: 8px 10px;
 }
 .rb-prob.full { background: var(--tile-green); }
-.rb-prob-id { font-size: 10.5px; color: var(--muted); }
-.rb-prob-val { font-size: 20px; font-weight: 300; margin-top: 2px; }
+.rb-prob-id { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-prob-val { font-size: 20px; font-weight: 300; margin-top: 2px; white-space: nowrap; }
 .rb-prob-val small { font-size: 11px; color: var(--muted); }
-.rb-total { text-align: right; }
+.rb-total { text-align: right; min-width: 165px; }
 .rb-total-num { font-size: 32px; font-weight: 300; line-height: 1; }
 .rb-total-num small { font-size: 14px; color: var(--muted); }
 
@@ -364,7 +435,12 @@ html, body {
 }
 `;
 
-function renderProblemCard(prob: ProblemJudgeResult, index: number, totalProblems: number): string {
+function renderProblemCard(
+  prob: ProblemJudgeResult,
+  index: number,
+  totalProblems: number,
+  compact: boolean,
+): string {
   const pct = prob.maxScore > 0 ? Math.min(100, (prob.score / prob.maxScore) * 100) : 0;
   const acPct = prob.totalCases > 0 ? (prob.cases.filter((c) => c.verdict === "AC").length / prob.totalCases) * 100 : 0;
   const pcPct = prob.totalCases > 0 ? (prob.cases.filter((c) => c.verdict === "PC").length / prob.totalCases) * 100 : 0;
@@ -374,11 +450,11 @@ function renderProblemCard(prob: ProblemJudgeResult, index: number, totalProblem
   const mode = prob.displayMode ?? (prob.cases.length <= 6 ? "rows" : "grid");
   const gridColsClass = totalProblems === 1 && prob.cases.length >= 10 ? "cols-10" : "";
 
-  const casesHtml =
-    mode === "rows"
-      ? `<div class="case-rows">${prob.cases
-          .map(
-            (c: TestCaseResult) => `
+  let casesHtml: string;
+  if (mode === "rows") {
+    casesHtml = `<div class="case-rows">${prob.cases
+      .map(
+        (c: TestCaseResult) => `
           <div class="case-row ${verdictClass(c.verdict)}">
             <div class="case-row-top mono">
               <span>#${esc(c.id)} ${esc(c.verdict)}${c.label ? ` · ${esc(c.label)}` : ""}</span>
@@ -386,17 +462,27 @@ function renderProblemCard(prob: ProblemJudgeResult, index: number, totalProblem
             </div>
             ${c.message ? `<div class="case-row-sub mono">${esc(c.message)}</div>` : ""}
           </div>`,
-          )
-          .join("")}</div>`
-      : `<div class="case-grid ${gridColsClass}">${prob.cases
-          .map(
-            (c: TestCaseResult) => `
+      )
+      .join("")}</div>`;
+  } else if (compact) {
+    const microCols = prob.cases.length <= 5 ? Math.max(1, prob.cases.length) : prob.cases.length <= 10 ? 5 : 10;
+    casesHtml = `<div class="case-micro-grid" style="grid-template-columns: repeat(${microCols}, minmax(0, 1fr))">${prob.cases
+      .map(
+        (c: TestCaseResult) =>
+          `<div class="case-micro mono ${verdictClass(c.verdict)}">${esc(c.id)}</div>`,
+      )
+      .join("")}</div>`;
+  } else {
+    casesHtml = `<div class="case-grid ${gridColsClass}">${prob.cases
+      .map(
+        (c: TestCaseResult) => `
           <div class="case-cell ${verdictClass(c.verdict)}">
             <div class="case-top mono"><span>#${esc(c.id)}</span><span>${esc(c.verdict)}</span></div>
             <div class="case-time mono">${esc(fmtTime(c.timeMs))}</div>
           </div>`,
-          )
-          .join("")}</div>`;
+      )
+      .join("")}</div>`;
+  }
 
   const noteText =
     prob.note ??
@@ -405,7 +491,7 @@ function renderProblemCard(prob: ProblemJudgeResult, index: number, totalProblem
       : undefined);
 
   return `
-  <section class="prob-card ${cardState}">
+  <section class="prob-card${compact ? " compact" : ""} ${cardState}">
     <div class="prob-head">
       <div class="prob-k">T${index + 1}${prob.type ? ` · ${esc(prob.type)}` : ""}</div>
       <div class="prob-k mono">${prob.passedCases} / ${prob.totalCases} AC</div>
@@ -430,7 +516,14 @@ function renderProblemCard(prob: ProblemJudgeResult, index: number, totalProblem
   </section>`;
 }
 
-export function renderSeatScorecardHtml(result: JudgeResult): string {
+const MEASURE_HEIGHT_SCRIPT = `<script>
+(() => {
+  const el = document.getElementById("scorecard-root");
+  if (el) document.documentElement.setAttribute("data-scorecard-height", String(Math.ceil(el.getBoundingClientRect().height)));
+})();
+</script>`;
+
+export function renderSeatScorecardHtml(result: JudgeResult, options?: SeatScorecardOptions): string {
   const brandIcon = getBrandFaviconDataUri();
   const modelAvatar = resolveModelAvatarDataUri(result.model, result.org);
   const totalPct = result.maxScore > 0 ? Math.min(100, (result.totalScore / result.maxScore) * 100) : 0;
@@ -455,8 +548,9 @@ export function renderSeatScorecardHtml(result: JudgeResult): string {
     kpis.push({ color: "c-amber", cap: "最终上下文", val: `${m.finalCtxPct}%` });
   }
 
-  const probCols =
-    result.problems.length === 1 ? "cols-1" : result.problems.length === 2 || result.problems.length === 4 ? "cols-2" : "cols-3";
+  const compact = !options?.detailed && result.problems.length >= 7;
+  const indexedProblems = result.problems.map((p, idx) => ({ prob: p, idx }));
+  const problemRows = partitionProblemRows(indexedProblems);
 
   const autopsyHtml = result.autopsy
     ? `
@@ -554,8 +648,15 @@ export function renderSeatScorecardHtml(result: JudgeResult): string {
         : ""
     }
 
-    <section class="prob-grid ${probCols}">
-      ${result.problems.map((p, idx) => renderProblemCard(p, idx, result.problems.length)).join("")}
+    <section class="prob-rows">
+      ${problemRows
+        .map(
+          (row) =>
+            `<div class="prob-row" style="grid-template-columns: repeat(${row.length}, minmax(0, 1fr))">${row
+              .map(({ prob, idx }) => renderProblemCard(prob, idx, result.problems.length, compact))
+              .join("")}</div>`,
+        )
+        .join("")}
     </section>
 
     ${autopsyHtml}
@@ -566,12 +667,20 @@ export function renderSeatScorecardHtml(result: JudgeResult): string {
     <span>OIAIC · 人工智能信息学奥林匹克竞赛</span>
   </footer>
 </div>
+${MEASURE_HEIGHT_SCRIPT}
 </body>
 </html>`;
 }
 
 export function renderContestBoardHtml(board: ContestBoardData): string {
   const brandIcon = getBrandFaviconDataUri();
+  const stacked = board.problems.length >= 6;
+  const stackedCols =
+    board.problems.length <= 6
+      ? board.problems.length
+      : board.problems.length <= 8
+        ? 4
+        : 5;
 
   const rowsHtml = board.entries
     .map((e) => {
@@ -597,22 +706,38 @@ export function renderContestBoardHtml(board: ContestBoardData): string {
         e.toolCalls ? `${e.toolCalls} 次调用` : undefined,
       ].filter(Boolean);
 
-      return `
-      <div class="rank-row${e.rank === 1 ? " first" : ""}">
-        <div class="rank-badge">${e.rank}</div>
-        <div class="rank-body">
+      const identityHtml = `
           <div>
             <div class="rb-model">
               ${avatar ? `<img src="${avatar}" alt="${esc(e.model)}" />` : ""}
               <span>${esc(e.model)}</span>
             </div>
             ${metaParts.length > 0 ? `<div class="rb-meta mono">${esc(metaParts.join(" · "))}</div>` : ""}
-          </div>
-          <div class="rb-probs">${probCells}</div>
+          </div>`;
+      const totalHtml = `
           <div class="rb-total">
             <div class="rb-total-num">${esc(e.totalScore)}<small> / ${esc(e.maxScore)}</small></div>
             <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-          </div>
+          </div>`;
+
+      if (stacked) {
+        return `
+      <div class="rank-row stacked${e.rank === 1 ? " first" : ""}">
+        <div class="rank-badge">${e.rank}</div>
+        <div class="rank-body">
+          <div class="rb-top">${identityHtml}${totalHtml}</div>
+          <div class="rb-probs-grid" style="grid-template-columns: repeat(${stackedCols}, minmax(0, 1fr))">${probCells}</div>
+        </div>
+      </div>`;
+      }
+
+      return `
+      <div class="rank-row${e.rank === 1 ? " first" : ""}">
+        <div class="rank-badge">${e.rank}</div>
+        <div class="rank-body">
+          ${identityHtml}
+          <div class="rb-probs">${probCells}</div>
+          ${totalHtml}
         </div>
       </div>`;
     })
@@ -652,6 +777,7 @@ export function renderContestBoardHtml(board: ContestBoardData): string {
     <span>OIAIC · 人工智能信息学奥林匹克竞赛</span>
   </footer>
 </div>
+${MEASURE_HEIGHT_SCRIPT}
 </body>
 </html>`;
 }

@@ -78,6 +78,7 @@ interface CliArgs {
   boardMode: boolean;
   siteYaml?: string;
   alsoHtml: boolean;
+  detailed: boolean;
   width?: number;
   height?: number;
   scale?: number;
@@ -101,6 +102,7 @@ function parseArgs(argv: string[]): CliArgs {
     scorecard: false,
     boardMode: false,
     alsoHtml: false,
+    detailed: false,
   };
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i];
@@ -154,6 +156,7 @@ function parseArgs(argv: string[]): CliArgs {
     else if (arg === "--result") args.resultPath = argv[++i];
     else if (arg === "--site-yaml") args.siteYaml = argv[++i];
     else if (arg === "--html") args.alsoHtml = true;
+    else if (arg === "--detailed") args.detailed = true;
     else if (arg === "--width") args.width = Number(argv[++i]);
     else if (arg === "--height") args.height = Number(argv[++i]);
     else if (arg === "--scale") args.scale = Number(argv[++i]);
@@ -490,6 +493,7 @@ async function main() {
           result,
           outPath: cardOut,
           alsoWriteHtml: args.alsoHtml,
+          detailed: args.detailed,
           width: args.width,
           height: args.height,
           scale: args.scale,
@@ -534,6 +538,7 @@ async function main() {
           height: args.height,
           scale: args.scale,
           alsoWriteHtml: args.alsoHtml,
+          detailed: args.detailed,
         });
         console.log(`[scorecard] seat scorecard saved -> ${rendered.outPath}`);
       }

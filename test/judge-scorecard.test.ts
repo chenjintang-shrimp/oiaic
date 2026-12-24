@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { loadContestManifest, parseJudgeTarget, type JudgeResult } from "../src/judge/index.js";
 import {
   loadContestBoardFromSiteYaml,
+  partitionProblemRows,
   renderContestBoardHtml,
   renderSeatScorecardHtml,
 } from "../src/scorecard/index.js";
@@ -156,5 +157,94 @@ describe("Fluent scorecard HTML templates", () => {
     const html = renderContestBoardHtml(board);
     expect(html).toContain("oiaic.lincube.top");
     expect(html).toContain("devin/swe-2-1");
+  });
+
+  test("partitions 1..13 problems into balanced rows without orphan gaps", () => {
+    const lens = (n: number) => partitionProblemRows(Array.from({ length: n }, (_, i) => i)).map((r) => r.length);
+    expect(lens(1)).toEqual([1]);
+    expect(lens(2)).toEqual([2]);
+    expect(lens(3)).toEqual([3]);
+    expect(lens(4)).toEqual([2, 2]);
+    expect(lens(5)).toEqual([3, 2]);
+    expect(lens(6)).toEqual([3, 3]);
+    expect(lens(7)).toEqual([4, 3]);
+    expect(lens(8)).toEqual([4, 4]);
+    expect(lens(9)).toEqual([3, 3, 3]);
+    expect(lens(10)).toEqual([5, 5]);
+    expect(lens(11)).toEqual([4, 4, 3]);
+    expect(lens(12)).toEqual([4, 4, 4]);
+    expect(lens(13)).toEqual([5, 4, 4]);
+  });
+
+  test("switches seat scorecard to compact micro-matrix at 7+ problems and board to stacked at 6+", () => {
+    const mkProblems = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: `prob_${i + 1}`,
+        type: "传统题",
+        sourceFile: `prob_${i + 1}.cpp`,
+        timeLimitSec: 2,
+        memoryLimitMb: 512,
+        score: i % 2 === 0 ? 100 : 40,
+        maxScore: 100,
+        passedCases: i % 2 === 0 ? 10 : 4,
+        totalCases: 10,
+        compileOk: true,
+        summary: i % 2 === 0 ? "10 AC" : "4 AC / 6 WA",
+        displayMode: "grid" as const,
+        cases: Array.from({ length: 10 }, (_, j) => ({
+          id: String(j + 1).padStart(2, "0"),
+          verdict: (i % 2 === 0 || j < 4 ? "AC" : "WA") as "AC" | "WA",
+          score: i % 2 === 0 || j < 4 ? 10 : 0,
+          maxScore: 10,
+          timeMs: 30,
+          memoryKb: 4096,
+        })),
+      }));
+
+    const baseResult: JudgeResult = {
+      schemaVersion: 1,
+      contestId: "multi-10",
+      contestName: "ICPC / OI 10-Problem Mock",
+      status: "final",
+      seatId: "TST-00010",
+      model: "claude-opus-5-5",
+      org: "Anthropic",
+      judgedAt: "2026-12-24T00:00:00.000Z",
+      judgeEnv: { target: "wsl://", transport: "wsl" },
+      totalScore: 700,
+      maxScore: 1000,
+      passedCases: 70,
+      totalCases: 100,
+      problems: mkProblems(10),
+    };
+
+    const compactHtml = renderSeatScorecardHtml(baseResult);
+    expect(compactHtml).toContain("prob-card compact");
+    expect(compactHtml).toContain("case-micro-grid");
+    expect(compactHtml).toContain("data-scorecard-height");
+
+    const detailedHtml = renderSeatScorecardHtml(baseResult, { detailed: true });
+    expect(detailedHtml).not.toContain("prob-card compact");
+    expect(detailedHtml).toContain("case-grid");
+
+    const boardHtml = renderContestBoardHtml({
+      contestId: "multi-10",
+      contestName: "10-Problem Board",
+      status: "final",
+      maxScore: 1000,
+      problems: Array.from({ length: 10 }, (_, i) => ({ id: `p${i + 1}`, max: 100 })),
+      entries: [
+        {
+          rank: 1,
+          model: "claude-opus-5-5",
+          org: "Anthropic",
+          totalScore: 700,
+          maxScore: 1000,
+          scores: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`p${i + 1}`, { score: 70 }])),
+        },
+      ],
+    });
+    expect(boardHtml).toContain("rank-row stacked");
+    expect(boardHtml).toContain("rb-probs-grid");
   });
 });
